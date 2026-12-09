@@ -3,6 +3,9 @@
 //
 
 #include "../include/IsoStream.h"
+
+#include <iostream>
+
 #include "definitions.h"
 
 void IsoStream::start()
@@ -48,8 +51,10 @@ bool IsoStream::prepareAndSubmitTransfers(libusb_device_handle *handle)
                                  &IsoStream::onIsoTransfer, this, IsoCommunication::ISO_TIMEOUT);
         libusb_set_iso_packet_lengths(transfer, IsoCommunication::ISO_PACKET_LEN);
 
-        if (0 != libusb_submit_transfer(transfer))
+        const int rc = libusb_submit_transfer(transfer);
+        if (0 != rc)
         {
+            std::cerr << "[iso] submit #" << i << " failed: " << libusb_error_name(rc) << "\n";
             return false;
         }
         ++transfers_in_flight_;
@@ -65,6 +70,7 @@ bool IsoStream::read(std::vector<uint8_t> &out, const std::chrono::milliseconds 
         return false == queue_.empty();
     }))
     {
+        std::cout<<"No data in queue lol\n";
         return false;
     }
     out = std::move(queue_.front());
@@ -94,25 +100,52 @@ void IsoStream::onIsoTransfer(libusb_transfer *transfer)
 
 void IsoStream::handleIsoTransfer(libusb_transfer *transfer)
 {
+    static std::atomic<std::uint64_t> callbacks{0};
+    static const char *status_names[] = {"COMPLETED", "ERROR", "TIMED_OUT", "CANCELLED", "STALL", "NO_DEVICE", "OVERFLOW"};
+    const auto n = ++callbacks;
+    const bool verbose = n <= 20 || n % 200 == 0;
+    const auto status = static_cast<unsigned>(transfer->status);
+
+    if (verbose)
+    {
+        std::cerr << "[iso] cb#" << n << " status=" << (status < 7 ? status_names[status] : "?")
+                  << " actual_length=" << transfer->actual_length
+                  << " packets=" << transfer->num_iso_packets << "\n";
+    }
+
     if (LIBUSB_TRANSFER_COMPLETED == transfer->status)
     {
         std::vector<std::uint8_t> chunk;
         chunk.reserve(transfer->actual_length);
+        int with_data = 0, empty = 0, bad = 0;
+        int first_bad_status = -1;
         for (int i = 0; i < transfer->num_iso_packets; i++)
         {
             const auto &packet = transfer->iso_packet_desc[i];
             if (LIBUSB_TRANSFER_COMPLETED != packet.status)
             {
                 ++details_.iso_packet_errors_;
+                ++bad;
+                if (first_bad_status < 0) { first_bad_status = packet.status; }
                 continue;
             }
             if (0 == packet.actual_length)
             {
+                ++empty;
                 continue;
             }
+            ++with_data;
             const std::uint8_t *data = libusb_get_iso_packet_buffer_simple(transfer, i);
             chunk.insert(chunk.end(), data, data + packet.actual_length);
         }
+
+        if (verbose)
+        {
+            std::cerr << "[iso]   packets: with_data=" << with_data << " empty=" << empty << " bad=" << bad
+                      << (bad ? " first_bad_status=" + std::to_string(first_bad_status) : std::string{})
+                      << " chunk_bytes=" << chunk.size() << "\n";
+        }
+
         if (false == chunk.empty())
         {
             details_.bytes_received_ += chunk.size();
@@ -120,22 +153,40 @@ void IsoStream::handleIsoTransfer(libusb_transfer *transfer)
                 std::lock_guard lock(queue_mutex_);
                 if (queue_.size() >= IsoCommunication::MAX_QUEUED_CHUNKS)
                 {
+                    std::cerr << "[iso] queue full, dropping oldest chunk\n";
                     queue_.pop_front();
                     ++details_.dropped_chunks_;
                 }
                 queue_.push_back(std::move(chunk));
+                if (verbose)
+                {
+                    std::cerr << "[iso]   queue size now " << queue_.size() << "\n";
+                    static auto last = std::chrono::steady_clock::now();
+                    const auto now = std::chrono::steady_clock::now();
+                    std::cerr << "[iso]   ms since previous cb: " << std::chrono::duration<double, std::milli>(now - last).count() << "\n";
+                    last = now;
+                }
             }
             queue_cv_.notify_one();
         }
     }
 
     // if we're still streaming, resubmit the same transfer to get continuous flow of data
-    if (const bool dead = LIBUSB_TRANSFER_CANCELLED == transfer->status || LIBUSB_TRANSFER_NO_DEVICE == transfer->status
-       ; streaming_ && false == dead && 0 == libusb_submit_transfer(transfer))
+    const bool dead = LIBUSB_TRANSFER_CANCELLED == transfer->status || LIBUSB_TRANSFER_NO_DEVICE == transfer->status;
+    if (streaming_ && false == dead)
     {
-       return;
+        const int rc = libusb_submit_transfer(transfer);
+        if (0 == rc)
+        {
+            return;
+        }
+        std::cerr << "[iso] RESUBMIT FAILED: " << libusb_error_name(rc) << "\n";
+    } else
+    {
+        std::cerr << "[iso] not resubmitting: streaming=" << streaming_.load() << " dead=" << dead << "\n";
     }
     --transfers_in_flight_;
+    std::cerr << "[iso] transfer finished, in_flight=" << transfers_in_flight_ << "\n";
 }
 
 void IsoStream::eventLoop() const

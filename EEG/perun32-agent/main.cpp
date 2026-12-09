@@ -4,6 +4,7 @@
 #include <lsl_cpp.h>
 
 #include <iostream>
+#include <thread>
 
 static constexpr uint16_t kVID = 0x16d0;
 static constexpr uint16_t kPID = 0x0fab;
@@ -43,8 +44,6 @@ int main()
     if (true == result)
     {
         std::vector<Perun32::Sample> samples;
-        std::uint32_t prev_ts = 0;
-        bool first = true;
         std::size_t total = 0;
         std::vector<std::uint8_t> chunk{};
         const auto end = std::chrono::steady_clock::now() + 10s;
@@ -70,5 +69,6 @@ int main()
         int a = 3;
     }
 
+    lib.disconnect();
     return 0;
 }

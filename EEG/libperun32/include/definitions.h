@@ -81,7 +81,7 @@ namespace IsoCommunication
     // How many packet each transfer can hold == how much data before OS notification that transfer is completed
     static constexpr int ISO_PACKET_LEN = 450; // Length of single packet
 
-    static constexpr unsigned ISO_TIMEOUT = 100; // ms
+    static constexpr unsigned ISO_TIMEOUT = 0; // ms
 
     static constexpr size_t MAX_QUEUED_CHUNKS = 4096;
     static constexpr size_t FRAME_SIZE = 4 + 4 * 9 * 3;

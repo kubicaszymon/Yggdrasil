@@ -17,7 +17,7 @@ public:
     EegParser(const EegParser &) = delete;
 
     // Call before every acquisition. amp0_us - amp counter and pi0_s - pi clock, both read at the same moment
-    void start(std::uint32_t amp_start_time_us, double pi_start_time_s);
+    void init(std::uint32_t amp_start_time_us, double pi_start_time_s);
 
     // In - raw sample, Out - Sample struct
     void push(const std::vector<std::uint8_t> &chunk, std::vector<Perun32::Sample> &out);

@@ -5,6 +5,7 @@
 #include "../include/perun32.h"
 
 #include <chrono>
+#include <iostream>
 #include <thread>
 
 
@@ -170,9 +171,11 @@ bool Perun32::pImplPerun32::start(const std::function<double()> &clock)
                                      : AltSetting::EP2_ISO2_IN_EP6_BULK_OUT_EP8_BULK_IN;
     auto ok = setAltSetting(iso_alt_setting);
 
+    std::cerr << "[iso] speed=" << libusb_get_device_speed(libusb_get_device(device_handle_)) << "\n"; // 2=full, 3=high
+
     if (true == ok)
     {
-        parser_.start(amp_start_time_us, pi_start_time_s);
+        parser_.init(amp_start_time_us, pi_start_time_s);
         stream_.reset();
         ok = stream_.prepareAndSubmitTransfers(device_handle_);
     }

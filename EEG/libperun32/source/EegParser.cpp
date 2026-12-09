@@ -5,7 +5,7 @@
 #include "../include/EegParser.h"
 #include "definitions.h"
 
-void EegParser::start(const std::uint32_t amp_start_time_us, const double pi_start_time_s)
+void EegParser::init(const std::uint32_t amp_start_time_us, const double pi_start_time_s)
 {
     reset();
     pi_start_time_s_ = pi_start_time_s;
