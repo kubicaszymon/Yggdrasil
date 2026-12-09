@@ -35,7 +35,7 @@ int main()
 
     result = lib.stopAcquisition();
 
-    result = lib.setSamplingRate(Perun32::SamplingRate::Hz500, false);
+    result = lib.setSamplingRate(Perun32::SamplingRate::Hz1000, false);
     result = lib.startAcquisition([]
     {
         return lsl::local_clock();
@@ -57,7 +57,7 @@ int main()
             }
             for (const auto &s: samples)
             {
-                if (total < 20)
+                if (total < 200)
                 {
                     printSample(s);
                 }
