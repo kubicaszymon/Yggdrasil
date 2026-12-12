@@ -29,9 +29,9 @@ std::string Perun32::getLastError() const noexcept
     return pImpl->getLastError();
 }
 
-bool Perun32::setSamplingRate(const SamplingRate sampling_rate, const bool impedance_mode) const
+bool Perun32::setSamplingRate(const SamplingRate sampling_rate) const
 {
-    return pImpl->setSamplingRate(sampling_rate, impedance_mode);
+    return pImpl->setSamplingRate(sampling_rate);
 }
 
 bool Perun32::startAcquisition(const std::function<double()> &clock) const
@@ -54,7 +54,7 @@ bool Perun32::stopImpedance() const
     return pImpl->stopImpedance();
 }
 
-bool Perun32::readImpedance(std::array<double, 32> &out, const std::chrono::milliseconds timeout) const
+bool Perun32::readImpedance(ImpedanceReading &out, const std::chrono::milliseconds timeout) const
 {
     return pImpl->readImpedance(out, timeout);
 }

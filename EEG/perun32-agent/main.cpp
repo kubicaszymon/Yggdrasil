@@ -33,9 +33,27 @@ int main()
     const Perun32 lib(kVID, kPID);
     auto result = lib.connect();
 
-    result = lib.stopAcquisition();
+    result = lib.setSamplingRate(Perun32::SamplingRate::Hz1000);
+#if 1
+    result = lib.startImpedance();
+    if (result)
+    {
+        Perun32::ImpedanceReading impedance{};
+        const auto end = std::chrono::steady_clock::now() + 10s;
 
-    result = lib.setSamplingRate(Perun32::SamplingRate::Hz1000, false);
+        while (std::chrono::steady_clock::now() < end)
+        {
+            if (lib.readImpedance(impedance, 200ms))
+            {
+                for (std::size_t i = 0; i < impedance.kohm.size(); i++)
+                {
+                    std::cout << Perun32::Sample::channelIndexToCapLabel(i) << " = " << impedance.kohm[i] << " kOhm\n";
+                }
+            }
+        }
+    }
+#endif
+#if FALSE
     result = lib.startAcquisition([]
     {
         return lsl::local_clock();
@@ -68,7 +86,7 @@ int main()
         std::cout << "TOTAL SAMPLES GOT: " << total << "\n";
         int a = 3;
     }
-
+#endif
     lib.disconnect();
     return 0;
 }

@@ -78,6 +78,16 @@ public:
     };
 
     /*
+    * @brief Impedance of all channels measured by startImpedance()
+    */
+    struct ImpedanceReading
+    {
+        // In kOhm, the same order as Sample::channels (see Sample::channelIndexToCapLabel).
+        // Infinity = no contact, input at the rail, or not enough data yet (first moments after the start).
+        std::array<double, 32> kohm{};
+    };
+
+    /*
      * @brief
      */
     enum class SamplingRate
@@ -123,7 +133,7 @@ public:
     /*
      * @brief
      */
-    [[nodiscard]] bool setSamplingRate(SamplingRate sampling_rate, bool impedance_mode = false) const;
+    [[nodiscard]] bool setSamplingRate(SamplingRate sampling_rate) const;
 
     /*
      * @brief Starts the acquisition.
@@ -154,7 +164,7 @@ public:
     * @brief Waits for new data and gives the latest impedance of all channels in kOhm (the same order as
     * Sample::channels). Infinity = no contact, input at the rail, or not enough data yet (first moments).
     */
-    bool readImpedance(std::array<double, 32> &out, std::chrono::milliseconds timeout) const;
+    bool readImpedance(ImpedanceReading &out, std::chrono::milliseconds timeout) const;
 
     /*
     * @brief

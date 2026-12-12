@@ -32,9 +32,9 @@ public:
 
     bool startImpedance();
     bool stopImpedance();
-    bool readImpedance(std::array<double, 32> &out, std::chrono::milliseconds timeout);
+    bool readImpedance(ImpedanceReading &out, std::chrono::milliseconds timeout);
 
-    bool setSamplingRate(SamplingRate sampling_rate, bool impedance_mode = false);
+    bool setSamplingRate(SamplingRate sampling_rate);
 
     std::string getLastError();
     AmplifierDetails amp_details{};
