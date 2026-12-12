@@ -38,7 +38,8 @@ enum class State : std::uint8_t
 {
     DISCONNECTED = 0,
     IDLE,
-    RUNNING,
+    RUNNING, // EEG acquisition
+    IMPEDANCE, // impedance measurement
     FAILED = 255
 };
 
@@ -111,6 +112,29 @@ namespace IsoCommunication
             return *this;
         }
     };
+}
+
+namespace ImpedanceMeasurement
+{
+    constexpr double TEST_CURRENT_NA = 6.0; // AC current injected by the amp, nanoamperes (uV / nA = kOhm)
+    // Calibration variables from old python code
+    constexpr double CALIBRATION_OFFSET = 0.39693829;
+    constexpr double CALIBRATION_GAIN = 0.72519778;
+    // Quality of the peak filter around fs/4 (the frequency of the test current).
+    // Braintech's calculator creates the filter with its default 128 Hz, so Q is always 128 / 4 / 5 = 6.4
+    constexpr double FILTER_Q = 128.0 / 4.0 / 5.0;
+    constexpr double LONG_AVERAGE_FROM_HZ = 1500.0; // above this sampling rate the average is longer
+    constexpr std::size_t SHORT_AVERAGE = 16; // samples
+    constexpr std::size_t LONG_AVERAGE = 512; // samples
+    constexpr double DC_HEURISTIC_FROM_HZ = 2000.0; // above this rate disconnection is also detected from big DC
+    constexpr std::int32_t SATURATION_COUNTS = (1 << 23) - 2; // ADC is 24 bit, so this is almost the rail
+    constexpr std::int32_t BIG_DC_COUNTS = 4'000'000;
+    constexpr double BIG_DC_MAX_KOHM = 10.0;
+    // 24 bit ADC with 0.43 V span, in microvolts per count (PERUNAMP_GAIN from Braintech's perun32_versions_channels_table.py
+    constexpr double MICROVOLTS_PER_COUNT = (0.43 / (1 << 24)) * 1e6;
+
+    constexpr std::uint16_t MODEL_A = 0x01A0;
+    constexpr std::uint16_t MODEL_B = 0x01B0;
 }
 
 namespace EegData

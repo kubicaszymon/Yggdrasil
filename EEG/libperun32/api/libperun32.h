@@ -140,6 +140,23 @@ public:
     [[nodiscard]] bool stopAcquisition() const;
 
     /*
+    * @brief Starts measuring the impedance of all channels, with the sampling rate set before by setSamplingRate.
+    * Works until stopImpedance(). Fails (see getLastError) when the EEG acquisition is running.
+    */
+    [[nodiscard]] bool startImpedance() const;
+
+    /*
+    * @brief Stops the impedance measurement and gives the amplifier its normal settings back
+    */
+    [[nodiscard]] bool stopImpedance() const;
+
+    /*
+    * @brief Waits for new data and gives the latest impedance of all channels in kOhm (the same order as
+    * Sample::channels). Infinity = no contact, input at the rail, or not enough data yet (first moments).
+    */
+    bool readImpedance(std::array<double, 32> &out, std::chrono::milliseconds timeout) const;
+
+    /*
     * @brief
     */
     bool readSamples(std::vector<Sample> &out, std::chrono::milliseconds timeout) const;

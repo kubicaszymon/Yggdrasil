@@ -9,6 +9,8 @@ add_library(libperun32 STATIC
         include/IsoStream.h
         source/EegParser.cpp
         include/EegParser.h
+        include/ImpedanceCalculator.h
+        source/ImpedanceCalculator.cpp
 )
 
 include(FetchContent)

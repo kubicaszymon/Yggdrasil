@@ -44,6 +44,21 @@ bool Perun32::stopAcquisition() const
     return pImpl->stop();
 }
 
+bool Perun32::startImpedance() const
+{
+    return pImpl->startImpedance();
+}
+
+bool Perun32::stopImpedance() const
+{
+    return pImpl->stopImpedance();
+}
+
+bool Perun32::readImpedance(std::array<double, 32> &out, const std::chrono::milliseconds timeout) const
+{
+    return pImpl->readImpedance(out, timeout);
+}
+
 bool Perun32::readSamples(std::vector<Sample> &out, const std::chrono::milliseconds timeout) const
 {
     return pImpl->readSamples(out, timeout);

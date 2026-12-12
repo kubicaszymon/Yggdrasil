@@ -8,6 +8,38 @@
 #include <iostream>
 #include <thread>
 
+namespace
+{
+    const Commands::Command *selectConfigCommand(const Perun32::SamplingRate rate, const bool impedance_mode)
+    {
+        switch (rate)
+        {
+            case Perun32::SamplingRate::Hz500: return impedance_mode ? &Commands::ConfigImp500 : &Commands::Config500;
+            case Perun32::SamplingRate::Hz1000: return impedance_mode ? &Commands::ConfigImp1000 : &Commands::Config1000;
+            case Perun32::SamplingRate::Hz2000: return impedance_mode ? &Commands::ConfigImp2000 : &Commands::Config2000;
+            case Perun32::SamplingRate::Hz4000: return impedance_mode ? &Commands::ConfigImp4000 : &Commands::Config4000;
+            case Perun32::SamplingRate::Hz8000: return impedance_mode ? &Commands::ConfigImp8000 : &Commands::Config8000;
+            case Perun32::SamplingRate::Hz16000: return impedance_mode ? &Commands::ConfigImp16000 : &Commands::Config16000;
+            case Perun32::SamplingRate::Undefined: break;
+        }
+        return nullptr;
+    }
+
+        double samplingRateHz(const Perun32::SamplingRate rate)
+    {
+        switch (rate)
+        {
+            case Perun32::SamplingRate::Hz500: return 500.0;
+            case Perun32::SamplingRate::Hz1000: return 1000.0;
+            case Perun32::SamplingRate::Hz2000: return 2000.0;
+            case Perun32::SamplingRate::Hz4000: return 4000.0;
+            case Perun32::SamplingRate::Hz8000: return 8000.0;
+            case Perun32::SamplingRate::Hz16000: return 16000.0;
+            case Perun32::SamplingRate::Undefined: break;
+        }
+        return 0.0;
+    }
+}
 
 Perun32::pImplPerun32::pImplPerun32(const uint16_t vid, const uint16_t pid)
     : amp_details{.vid_ = vid, .pid_ = pid} {}
@@ -105,6 +137,11 @@ void Perun32::pImplPerun32::disconnect()
     {
         stop();
     }
+    else if (State::IMPEDANCE == state_)
+    {
+        stopImpedance();
+    }
+
     if (nullptr != device_handle_)
     {
         sendCommandByBulk(&Commands::PowerOff);
@@ -120,6 +157,12 @@ void Perun32::pImplPerun32::disconnect()
 bool Perun32::pImplPerun32::readSamples(std::vector<Sample> &out, const std::chrono::milliseconds timeout)
 {
     out.clear();
+    if (State::IMPEDANCE == state_)
+    {
+        last_error_ = "busy: impedance measurement is running";
+        return false;
+    }
+
     std::vector<std::uint8_t> chunk{};
     if (false == stream_.read(chunk, timeout))
     {
@@ -131,10 +174,8 @@ bool Perun32::pImplPerun32::readSamples(std::vector<Sample> &out, const std::chr
 
 bool Perun32::pImplPerun32::start(const std::function<double()> &clock)
 {
-    // Idle state of course required
-    if (State::IDLE != state_)
+    if (false == requireIdle())
     {
-        last_error_ = "state not idle";
         return false;
     }
 
@@ -142,6 +183,13 @@ bool Perun32::pImplPerun32::start(const std::function<double()> &clock)
     if (SamplingRate::Undefined == communication_details.sampling_rate)
     {
         last_error_ = "undefined sampling rate";
+        return false;
+    }
+
+    // In impedance configuration the amp injects the test current into the electrodes, EEG would be spoiled by it
+    if (true == communication_details.impedance_mode)
+    {
+        last_error_ = "amplifier is set for impedance, call setSamplingRate(rate, false) first";
         return false;
     }
 
@@ -165,29 +213,11 @@ bool Perun32::pImplPerun32::start(const std::function<double()> &clock)
         return false;
     }
 
-    // For 16khz we need to change for iso endpoint for better bandwidth
-    const auto iso_alt_setting = SamplingRate::Hz16000 == communication_details.sampling_rate
-                                     ? AltSetting::EP2_ISO1_IN_EP6_BULK_OUT_EP8_BULK_IN
-                                     : AltSetting::EP2_ISO2_IN_EP6_BULK_OUT_EP8_BULK_IN;
-    auto ok = setAltSetting(iso_alt_setting);
-
-    std::cerr << "[iso] speed=" << libusb_get_device_speed(libusb_get_device(device_handle_)) << "\n"; // 2=full, 3=high
-
-    if (true == ok)
+    parser_.init(amp_start_time_us, pi_start_time_s);
+    if (false == beginStreaming())
     {
-        parser_.init(amp_start_time_us, pi_start_time_s);
-        stream_.reset();
-        ok = stream_.prepareAndSubmitTransfers(device_handle_);
-    }
-
-    if (false == ok)
-    {
-        abortStreaming();
         return false;
     }
-
-    // start acquiring data to stream queue
-    stream_.start();
     state_ = State::RUNNING;
     return true;
 }
@@ -205,56 +235,93 @@ bool Perun32::pImplPerun32::stop()
     return true;
 }
 
+bool Perun32::pImplPerun32::startImpedance()
+{
+    if (false == requireIdle())
+    {
+        return false;
+    }
+
+    const SamplingRate rate = communication_details.sampling_rate;
+    if (SamplingRate::Undefined == rate)
+    {
+        last_error_ = "undefined sampling rate";
+        return false;
+    }
+
+    // the amp has to work in special configuration, in which it injects a small AC
+    if (false == configureSampling(rate, true))
+    {
+        return false;
+    }
+
+    impedance_.start(samplingRateHz(rate), ImpedanceMeasurement::MICROVOLTS_PER_COUNT);
+    parser_.init(0, 0.0); // timestamps are not needed, the parser just has to start from scratch
+
+    if (false == sendCommandByBulk(&Commands::Start) || false == beginStreaming())
+    {
+        const std::string error = last_error_;
+        configureSampling(rate, false); // best effort - give the amp its normal settings back
+        last_error_ = error;
+        return false;
+    }
+    state_ = State::IMPEDANCE;
+    return true;
+}
+
+bool Perun32::pImplPerun32::stopImpedance()
+{
+    if (State::IMPEDANCE != state_)
+    {
+        last_error_ ="impedance measurement not running";
+        return false;
+    }
+
+    const SamplingRate rate = communication_details.sampling_rate;
+    const bool stopped = abortStreaming();
+    state_ = State::IDLE;
+
+    // normal setting back, so the next startAcquisition gets clean EEG
+    return configureSampling(rate, false) && stopped;
+}
+
+bool Perun32::pImplPerun32::readImpedance(std::array<double, 32> &out, std::chrono::milliseconds timeout)
+{
+    if (State::IMPEDANCE != state_)
+    {
+        last_error_ = "impedance measurement not running";
+        return false;
+    }
+
+    std::vector<std::uint8_t> chunk{};
+    if (false == stream_.read(chunk, timeout))
+    {
+        return false;
+    }
+
+    std::vector<Sample> samples{};
+    parser_.push(chunk, samples);
+    for (const auto& sample : samples)
+    {
+        impedance_.push(sample.channels);
+    }
+    out = impedance_.kiloOhms();
+
+    // Models A and B have GSR instead of the last aux channel, the amp does not inject the test current there
+    if (ImpedanceMeasurement::MODEL_A == amp_details.device_model_ || ImpedanceMeasurement::MODEL_B == amp_details.device_model_)
+    {
+        out[31] = std::numeric_limits<double>::infinity();
+    }
+    return true;
+}
+
 bool Perun32::pImplPerun32::setSamplingRate(const SamplingRate sampling_rate, const bool impedance_mode)
 {
-    if (State::IDLE != state_)
-    {
-        last_error_ = "sampling rate can be set only when idle";
-        return false;
-    }
-
-    // select proper command
-    Commands::Command sampling{};
-    switch (sampling_rate)
-    {
-        case SamplingRate::Hz500:
-            sampling = impedance_mode ? Commands::ConfigImp500 : Commands::Config500;
-            break;
-        case SamplingRate::Hz1000:
-            sampling = impedance_mode ? Commands::ConfigImp1000 : Commands::Config1000;
-            break;
-        case SamplingRate::Hz2000:
-            sampling = impedance_mode ? Commands::ConfigImp2000 : Commands::Config2000;
-            break;
-        case SamplingRate::Hz4000:
-            sampling = impedance_mode ? Commands::ConfigImp4000 : Commands::Config4000;
-            break;
-        case SamplingRate::Hz8000:
-            sampling = impedance_mode ? Commands::ConfigImp8000 : Commands::Config8000;
-            break;
-        case SamplingRate::Hz16000:
-            sampling = impedance_mode ? Commands::ConfigImp16000 : Commands::Config16000;
-            break;
-        case SamplingRate::Undefined:
-            last_error_ = "undefined sampling rate";
-            return false;
-    }
-
-    communication_details.sampling_rate = SamplingRate::Undefined; // invalid until fully configured
-
-    //    const bool ok = powerOnADCs() // pwr_on, check (retry + alt toggle)
-    //                    && sendCommandByBulk(&Commands::InitData) // reset ADC registers
-    //                    && sendCommandByBulk(&Commands::Stop) // leave continuous mode
-    //                    && sendCommandByBulk(&sampling);
-
-    if (false == sendCommandByBulk(&sampling))
+    if (false == requireIdle())
     {
         return false;
     }
-
-    communication_details.sampling_rate = sampling_rate;
-    communication_details.impedance_mode = impedance_mode;
-    return true;
+    return configureSampling(sampling_rate, impedance_mode);
 }
 
 bool Perun32::pImplPerun32::sendCommandByBulk(const Commands::Command *command_data,
@@ -328,6 +395,69 @@ bool Perun32::pImplPerun32::abortStreaming()
     // back to bulk settings
     setAltSetting(AltSetting::EP6_BULK_OUT_EP8_BULK_IN);
     return sendCommandByBulk(&Commands::Stop);
+}
+
+bool Perun32::pImplPerun32::requireIdle()
+{
+    switch(state_)
+    {
+        case State::IDLE:
+            return true;
+        case State::RUNNING:
+            last_error_ = "busy: EEG acquisition is running";
+            break;
+        case State::IMPEDANCE:
+            last_error_ = "busy: EEG acquisition is impedance";
+            break;
+        default:
+            last_error_ = "amplifier not connected";
+            break;
+    }
+    return false;
+}
+
+bool Perun32::pImplPerun32::configureSampling(const SamplingRate rate, const bool impedance_mode)
+{
+    const Commands::Command *command = selectConfigCommand(rate, impedance_mode);
+    if (nullptr == command)
+    {
+        last_error_ = "undefined sampling rate";
+        return false;
+    }
+
+    communication_details.sampling_rate = SamplingRate::Undefined;
+    if (false == sendCommandByBulk(command))
+    {
+        return false;
+    }
+
+    communication_details.sampling_rate = rate;
+    communication_details.impedance_mode = impedance_mode;
+    return true;
+}
+
+bool Perun32::pImplPerun32::beginStreaming()
+{
+    // For 16khz we need to change for iso endpoint for better bandwidth
+    const auto iso_alt_setting = SamplingRate::Hz16000 == communication_details.sampling_rate
+                                     ? AltSetting::EP2_ISO1_IN_EP6_BULK_OUT_EP8_BULK_IN
+                                     : AltSetting::EP2_ISO2_IN_EP6_BULK_OUT_EP8_BULK_IN;
+    auto ok = setAltSetting(iso_alt_setting);
+    if (true == ok)
+    {
+        stream_.reset();
+        ok = stream_.prepareAndSubmitTransfers(device_handle_);
+    }
+
+    if (false == ok)
+    {
+        abortStreaming();
+        return false;
+    }
+
+    // start acquiring data to stream queue
+    stream_.start();
+    return true;
 }
 
 std::string Perun32::pImplPerun32::getLastError()
