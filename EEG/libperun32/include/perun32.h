@@ -11,6 +11,7 @@
 #include "libusb.h"
 #include "IsoStream.h"
 #include "EegParser.h"
+#include "ImpedanceCalculator.h"
 
 #include <condition_variable>
 #include <functional>
@@ -29,7 +30,11 @@ public:
     bool start(const std::function<double()> &clock);
     bool stop();
 
-    bool setSamplingRate(SamplingRate sampling_rate, bool impedance_mode = false);
+    bool startImpedance();
+    bool stopImpedance();
+    bool readImpedance(ImpedanceReading &out, std::chrono::milliseconds timeout);
+
+    bool setSamplingRate(SamplingRate sampling_rate);
 
     std::string getLastError();
     AmplifierDetails amp_details{};
@@ -49,6 +54,11 @@ private:
 
     bool abortStreaming();
 
+    //idk
+    bool requireIdle();
+    bool configureSampling(SamplingRate rate, bool impedance_mode);
+    bool beginStreaming();
+
     State state_{State::DISCONNECTED};
     AltSetting current_alt_setting_{AltSetting::CONTROL};
 
@@ -57,6 +67,7 @@ private:
 
     IsoStream stream_{};
     EegParser parser_{};
+    ImpedanceCalculator impedance_{};
 };
 
 

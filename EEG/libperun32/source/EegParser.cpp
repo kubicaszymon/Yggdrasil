@@ -39,6 +39,7 @@ Perun32::Sample EegParser::parseFrame(const std::uint8_t *data)
     elapsed_us_ += (amp_us - last_amp_us_) & 0xFFFFFF;
     last_amp_us_ = amp_us;
 
+    // the real PI time does not matter at all so we just add amplifier time to add time so in the end we have proper amp time without any synchronization!
     sample.timestamp = pi_start_time_s_ + static_cast<double>(elapsed_us_) * 1e-6;
     sample.events = static_cast<std::uint8_t>(data[3] ^ 0x0F);
     data += 4;
