@@ -1,4 +1,17 @@
-add_executable(perun32-agent main.cpp)
+add_executable(perun32-agent
+        main.cpp
+
+        # 3rdparty ini parser for cpp
+        third_party/inih/ini.c
+        third_party/inih/cpp/INIReader.cpp
+
+        source/Parser.cpp
+        include/Parser.h
+        source/Streamer.cpp
+        include/Streamer.h
+        source/Publisher.cpp
+        include/Publisher.h
+)
 
 include(FetchContent)
 

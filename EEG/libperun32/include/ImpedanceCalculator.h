@@ -9,6 +9,8 @@
 #include <cstdint>
 #include <vector>
 
+#include "libperun32.h"
+
 // Turns raw samples of an amp working in impedance mode into impedance of every channel.
 // In this mode the amp injects a small AC current (6 nA) with frequency fs/4 into every electrode.
 // Voltage of that tone is proportional to the impedance so we measure how big the tone is
@@ -24,7 +26,7 @@ public:
     void push(const std::array<std::int32_t, CHANNELS> &counts);
 
     // Impedance in kOhm for every channel.
-    [[nodiscard]] std::array<double, CHANNELS> kiloOhms() const;
+    [[nodiscard]] Perun32::Sample kiloOhms() const;
 
 private:
     struct Channel

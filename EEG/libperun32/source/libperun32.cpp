@@ -54,7 +54,7 @@ bool Perun32::stopImpedance() const
     return pImpl->stopImpedance();
 }
 
-bool Perun32::readImpedance(ImpedanceReading &out, const std::chrono::milliseconds timeout) const
+bool Perun32::readImpedance(Sample &out, const std::chrono::milliseconds timeout) const
 {
     return pImpl->readImpedance(out, timeout);
 }

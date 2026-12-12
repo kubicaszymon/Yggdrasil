@@ -2,6 +2,7 @@
 
 #include "../libperun32/api/libperun32.h"
 #include <lsl_cpp.h>
+#include "third_party/inih/cpp/INIReader.h"
 
 #include <iostream>
 #include <thread>
