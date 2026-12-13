@@ -39,16 +39,16 @@ int main()
     result = lib.startImpedance();
     if (result)
     {
-        Perun32::ImpedanceReading impedance{};
+        Perun32::Sample impedance{};
         const auto end = std::chrono::steady_clock::now() + 10s;
 
         while (std::chrono::steady_clock::now() < end)
         {
             if (lib.readImpedance(impedance, 200ms))
             {
-                for (std::size_t i = 0; i < impedance.kohm.size(); i++)
+                for (std::size_t i = 0; i < impedance.channels.size(); i++)
                 {
-                    std::cout << Perun32::Sample::channelIndexToCapLabel(i) << " = " << impedance.kohm[i] << " kOhm\n";
+                    std::cout << Perun32::Sample::channelIndexToCapLabel(i) << " = " << impedance.channels[i] << " kOhm\n";
                 }
             }
         }

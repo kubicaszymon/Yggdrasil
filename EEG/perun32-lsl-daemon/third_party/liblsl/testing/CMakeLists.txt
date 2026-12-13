@@ -53,11 +53,11 @@ if(LSL_BENCHMARKS)
 endif()
 
 add_library(common OBJECT
-	common/bytecmp.cpp
-	common/bytecmp.hpp
-	common/create_streampair.hpp
-	common/comma_locale.hpp
-	common/lsltypes.hpp
+        common/bytecmp.cpp
+        common/bytecmp.hpp
+        common/create_streampair.hpp
+        common/comma_locale.hpp
+        common/lsltypes.hpp
 )
 target_compile_features(common PUBLIC cxx_std_14)
 target_include_directories(common PUBLIC
@@ -67,31 +67,31 @@ target_link_libraries(common PUBLIC Catch2::Catch2)
 
 
 add_executable(lsl_test_exported
-	ext/DataType.cpp
-	ext/string_chunk.cpp
-	ext/discovery.cpp
-	ext/inlet_open.cpp
-	ext/inlet_reopen.cpp
-	ext/move.cpp
-	ext/outlet.cpp
-	ext/streaminfo.cpp
-	ext/sync_outlet.cpp
-	ext/time.cpp
+        ext/DataType.cpp
+        ext/string_chunk.cpp
+        ext/discovery.cpp
+        ext/inlet_open.cpp
+        ext/inlet_reopen.cpp
+        ext/move.cpp
+        ext/outlet.cpp
+        ext/streaminfo.cpp
+        ext/sync_outlet.cpp
+        ext/time.cpp
 )
 target_link_libraries(lsl_test_exported PRIVATE lsl common catch_main)
 
 
 set(LSL_TEST_INTERNAL_SRCS
-		int/inireader.cpp
-		int/network.cpp
-		int/stringfuncs.cpp
-		int/streaminfo.cpp
-		int/samples.cpp
-		int/postproc.cpp
-		int/serialization_v100.cpp
-		int/sync_endian.cpp
-		int/tcpserver.cpp
-		int/sendbuffer.cpp
+        int/inireader.cpp
+        int/network.cpp
+        int/stringfuncs.cpp
+        int/streaminfo.cpp
+        int/samples.cpp
+        int/postproc.cpp
+        int/serialization_v100.cpp
+        int/sync_endian.cpp
+        int/tcpserver.cpp
+        int/sendbuffer.cpp
 )
 if(NOT MINGW)
 	LIST(APPEND LSL_INTERNAL_SRCS int/loguruthreadnames.cpp)
@@ -125,13 +125,13 @@ if(LSL_BENCHMARKS)
 	# /usr/bin/time -v testing/lsl_test_exported --benchmark-samples 100  bounce
 	# [unix only]     |   binary                |    nr. of samples      | test name
 	target_sources(lsl_test_exported PRIVATE
-		ext/bench_bounce.cpp
-		ext/bench_common.cpp
-		ext/bench_pushpull.cpp
+            ext/bench_bounce.cpp
+            ext/bench_common.cpp
+            ext/bench_pushpull.cpp
 	)
 	target_sources(lsl_test_internal PRIVATE
-		int/bench_sleep.cpp
-		int/bench_timesync.cpp
+            int/bench_sleep.cpp
+            int/bench_timesync.cpp
 	)
 endif()
 

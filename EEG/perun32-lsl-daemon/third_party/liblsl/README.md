@@ -30,7 +30,7 @@ target_link_libraries(myapp PRIVATE LSL::lsl)
 ```
 
 or use an installed liblsl with `find_package(LSL REQUIRED)`. Then include `lsl_cpp.h` (C++)
-or `lsl_c.h` (C), and see the programs in [`examples/`](examples/).
+or `lsl_c.h` (C), and see the programs in [`examples`](examples).
 
 ## Design goals
 
@@ -52,10 +52,10 @@ d) The library should be fully featured. It should cover the relevant streaming 
 e) Network and processor overhead should be reasonably low to not get in the way.
 
 Package overview:
-* The API headers are in the [`include/`](include/) directory.
-* The library source code is in the [`src/`](src/) directory.
-* Unit tests are in the [`testing/`](testing/) directory.
-* The documentation sources are in [`docs/`](docs/).
+* The API headers are in the [`include`](include) directory.
+* The library source code is in the [`src`](src) directory.
+* Unit tests are in the [`testing`](testing) directory.
+* The documentation sources are in [`../../../docs`](docs).
 
 To connect an application to the lab streaming layer:
 * Include the header for your language (`lsl_c.h` for C, `lsl_cpp.h` for C++)
@@ -69,7 +69,7 @@ To connect an application to the lab streaming layer:
 * To receive data, resolve a stream that matches your citeria (e.g. name or type), which gives you a 
   streaminfo and create a new inlet with that streaminfo. Pull samples from the inlet. 
   Destroy the inlet when you're done.
-* Have a look at the example sources in the [`examples/`](examples/) folder.
+* Have a look at the example sources in the [`examples`](examples) folder.
 
 The library and example applications are licensed under the MIT license.  
 The library uses code that is licensed under the Boost software license.

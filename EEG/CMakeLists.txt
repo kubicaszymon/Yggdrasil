@@ -7,4 +7,4 @@ set(CMAKE_CXX_STANDARD 17)
 add_subdirectory(libperun32)
 
 # app
-add_subdirectory(perun32-agent)
+add_subdirectory(perun32-lsl-daemon)

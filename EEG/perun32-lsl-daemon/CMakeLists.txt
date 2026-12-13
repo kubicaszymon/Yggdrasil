@@ -1,4 +1,4 @@
-add_executable(perun32-agent
+add_executable(perun32-lsl-daemon
         main.cpp
 
         # 3rdparty ini parser for cpp
@@ -37,4 +37,4 @@ else()
 endif()
 FetchContent_MakeAvailable(liblsl)
 
-target_link_libraries(perun32-agent PRIVATE libperun32 LSL::lsl)
+target_link_libraries(perun32-lsl-daemon PRIVATE libperun32 LSL::lsl)

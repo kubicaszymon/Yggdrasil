@@ -137,6 +137,6 @@ multicast, so iOS apps need the `com.apple.developer.networking.multicast` entit
 ## Examples
 
 The [`examples/`](https://github.com/sccn/liblsl/tree/dev/examples) folder has small C and C++
-programs (sending and receiving data, markers, chunks, metadata) with a `CMakeLists.txt`
+programs (sending and receiving data, markers, chunks, metadata) with a `../../../../../CMakeLists.txt`
 that uses `find_package(LSL)`. `testing/consumer/` is the minimal project CI uses to check every
 way of linking described on this page.

@@ -289,7 +289,7 @@ if (PUGIXML_BUILD_TESTS)
   add_executable(pugixml-check ${test-sources})
   add_test(NAME pugixml::test
     COMMAND pugixml-check
-    WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
+    WORKING_DIRECTORY ../../..)
   add_dependencies(check pugixml-check)
   target_link_libraries(pugixml-check
     PRIVATE
