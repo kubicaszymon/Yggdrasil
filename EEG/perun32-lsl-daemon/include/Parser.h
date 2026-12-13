@@ -18,11 +18,8 @@ class Parser
 {
 public:
     Parser() = delete;
-
     static constexpr std::string_view config_path{"/home/eegpi/EEG/stream_config.ini"};
-
     static Configuration Parse();
-
 };
 
 

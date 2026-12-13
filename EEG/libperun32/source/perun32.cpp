@@ -25,7 +25,7 @@ namespace
         return nullptr;
     }
 
-        double samplingRateHz(const Perun32::SamplingRate rate)
+    double samplingRateHz(const Perun32::SamplingRate rate)
     {
         switch (rate)
         {

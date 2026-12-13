@@ -11,13 +11,17 @@
 class Streamer
 {
 public:
-    Streamer() = default;
+    Streamer(uint16_t vid, uint16_t pid);
+    ~Streamer();
+
+    [[nodiscard]] bool Connect() const;
 
     bool StartStream(const Configuration& config);
     bool StopStream();
 
     std::vector<Perun32::Sample> ReadSamples();
-
+private:
+    Perun32 device_;
 };
 
 
