@@ -6,9 +6,11 @@ static constexpr uint16_t kVID = 0x16d0;
 static constexpr uint16_t kPID = 0x0fab;
 
 using namespace std::chrono_literals;
-int main()
+int main(int argc, char* argv[])
 {
-   const auto config = Parser::Parse();
+   // optional first argument: path to config file
+   const std::string config_path = argc > 1 ? argv[1] : std::string(Parser::default_config_path);
+   const auto config = Parser::Parse(config_path);
    Streamer streamer{kVID, kPID};
    if (!streamer.Connect())
    {

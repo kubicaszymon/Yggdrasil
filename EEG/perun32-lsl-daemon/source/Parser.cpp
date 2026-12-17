@@ -23,11 +23,11 @@ static Perun32::SamplingRate SamplingRateFromLong(const long rate)
     return Perun32::SamplingRate::Undefined;
 }
 
-Configuration Parser::Parse()
+Configuration Parser::Parse(const std::string& config_path)
 {
 
     Configuration config{};
-    const INIReader reader(config_path.data());
+    const INIReader reader(config_path);
     if (reader.ParseError() < 0)
     {
         return config;

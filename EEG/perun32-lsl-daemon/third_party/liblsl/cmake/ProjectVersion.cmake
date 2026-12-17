@@ -33,7 +33,7 @@ function(lsl_version_from_git out_numeric out_full)
         if(Git_FOUND AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/.git")
             execute_process(
                 COMMAND ${GIT_EXECUTABLE} describe --tags --abbrev=0 --match "v[0-9]*"
-                WORKING_DIRECTORY .
+                WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
                 OUTPUT_VARIABLE _tag
                 OUTPUT_STRIP_TRAILING_WHITESPACE
                 ERROR_QUIET

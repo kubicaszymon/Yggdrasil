@@ -64,7 +64,7 @@ Set options with `-D<option>=<value>` when configuring.
 | `LSL_LEGACY_CPP_ABI` | `OFF` | Include the old C++ ABI. Don't use unless you know you need it. |
 
 The library version comes from the nearest `v*` git tag reachable from the checked-out commit. Without a git
-checkout (e.g. a source archive) the fallback version in `../../../../../CMakeLists.txt` is used.
+checkout (e.g. a source archive) the fallback version in `CMakeLists.txt` is used.
 
 ## Platform notes
 
@@ -143,7 +143,7 @@ cmake -S . -B build-android \
   -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-21
 ```
 
-In an Android Studio project, add liblsl to the app's `../../../../../CMakeLists.txt` with
+In an Android Studio project, add liblsl to the app's `CMakeLists.txt` with
 [FetchContent](linking.md#cmake-build-liblsl-with-your-project-fetchcontent) (or
 `add_subdirectory`) and link `LSL::lsl`; Gradle passes the ABI and API level. Below API 24,
 Android has no `getifaddrs`, so liblsl cannot list the network interfaces and sends discovery

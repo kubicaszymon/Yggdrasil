@@ -28,6 +28,8 @@ else()
             libusb
             GIT_REPOSITORY https://github.com/libusb/libusb-cmake.git
             GIT_TAG bea6567b63796ab27c1c33257d230284fb2d8316
+            # download into third_party so next builds work offline
+            SOURCE_DIR "${LIBUSB_LOCAL_DIR}"
     )
 endif()
 FetchContent_MakeAvailable(libusb)

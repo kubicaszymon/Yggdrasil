@@ -6,6 +6,7 @@
 #define agent_PARSER
 
 #include "libperun32.h"
+#include <string>
 #include <string_view>
 
 struct Configuration
@@ -18,8 +19,9 @@ class Parser
 {
 public:
     Parser() = delete;
-    static constexpr std::string_view config_path{"/home/eegpi/EEG/stream_config.ini"};
-    static Configuration Parse();
+    // used when no path is given on the command line
+    static constexpr std::string_view default_config_path{"/home/eegpi/EEG/stream_config.ini"};
+    static Configuration Parse(const std::string& config_path);
 };
 
 
