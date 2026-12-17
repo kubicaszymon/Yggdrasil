@@ -32,7 +32,7 @@ public:
 
     bool startImpedance();
     bool stopImpedance();
-    bool readImpedance(Sample &out, std::chrono::milliseconds timeout);
+    bool readImpedance(Impedance &out, std::chrono::milliseconds timeout);
 
     bool setSamplingRate(SamplingRate sampling_rate);
 

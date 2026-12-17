@@ -69,12 +69,12 @@ void ImpedanceCalculator::push(const std::array<std::int32_t, CHANNELS> &counts)
     }
 }
 
-Perun32::Sample ImpedanceCalculator::kiloOhms() const
+Perun32::Impedance ImpedanceCalculator::kiloOhms() const
 {
-    constexpr double INFINITY_VALUE = std::numeric_limits<int32_t>::infinity();
+    // double has a real infinity (an integer type would give 0 here)
+    constexpr double INFINITY_VALUE = std::numeric_limits<double>::infinity();
 
-    //std::array<double, CHANNELS> result{};
-    Perun32::Sample result{};
+    Perun32::Impedance result{};
 
     for (std::size_t i = 0; i < CHANNELS; i++)
     {
@@ -83,7 +83,7 @@ Perun32::Sample ImpedanceCalculator::kiloOhms() const
         // THe average needs to be full, and we also wait for the filter to settle
         if (channel.pushed < 2 * average_size_)
         {
-            result.channels[i] = INFINITY_VALUE;
+            result.kilo_ohms[i] = INFINITY_VALUE;
             continue;
         }
 
@@ -106,7 +106,8 @@ Perun32::Sample ImpedanceCalculator::kiloOhms() const
         {
             kohm = INFINITY_VALUE;
         }
-        result.channels[i] = static_cast<std::int32_t>(std::max(0.0, kohm)); //if there would be something bad with values then most likely here
+        // calibration can give a small negative value for a very low impedance
+        result.kilo_ohms[i] = std::max(0.0, kohm);
     }
     return result;
 }

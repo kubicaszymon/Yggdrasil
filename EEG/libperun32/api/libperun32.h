@@ -77,6 +77,13 @@ public:
         std::array<std::int32_t, 32> channels{};
     };
 
+    struct Impedance
+    {
+        // Impedance in kOhm, the same channel order as Sample::channels.
+        // Infinity = no contact, input at the rail, or not enough data yet (first moments).
+        std::array<double, 32> kilo_ohms{};
+    };
+
     /*
      * @brief
      */
@@ -151,10 +158,9 @@ public:
     [[nodiscard]] bool stopImpedance() const;
 
     /*
-    * @brief Waits for new data and gives the latest impedance of all channels in kOhm (the same order as
-    * Sample::channels). Infinity = no contact, input at the rail, or not enough data yet (first moments).
+    * @brief Waits for new data and gives the latest impedance of all channels (see Impedance).
     */
-    bool readImpedance(Sample &out, std::chrono::milliseconds timeout) const;
+    bool readImpedance(Impedance &out, std::chrono::milliseconds timeout) const;
 
     /*
     * @brief

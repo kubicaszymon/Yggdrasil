@@ -25,8 +25,8 @@ public:
     // One sample = raw ADC counts of all channels
     void push(const std::array<std::int32_t, CHANNELS> &counts);
 
-    // Impedance in kOhm for every channel.
-    [[nodiscard]] Perun32::Sample kiloOhms() const;
+    // Impedance in kOhm for every channel, infinity when it cannot be measured
+    [[nodiscard]] Perun32::Impedance kiloOhms() const;
 
 private:
     struct Channel

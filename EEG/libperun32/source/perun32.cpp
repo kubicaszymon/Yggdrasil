@@ -6,6 +6,7 @@
 
 #include <chrono>
 #include <iostream>
+#include <limits>
 #include <thread>
 
 namespace
@@ -285,7 +286,7 @@ bool Perun32::pImplPerun32::stopImpedance()
     return configureSampling(rate, false) && stopped;
 }
 
-bool Perun32::pImplPerun32::readImpedance(Sample &out, std::chrono::milliseconds timeout)
+bool Perun32::pImplPerun32::readImpedance(Impedance &out, std::chrono::milliseconds timeout)
 {
     if (State::IMPEDANCE != state_)
     {
@@ -310,7 +311,7 @@ bool Perun32::pImplPerun32::readImpedance(Sample &out, std::chrono::milliseconds
     // Models A and B have GSR instead of the last aux channel, the amp does not inject the test current there
     if (ImpedanceMeasurement::MODEL_A == amp_details.device_model_ || ImpedanceMeasurement::MODEL_B == amp_details.device_model_)
     {
-        out.channels[31] = std::numeric_limits<int32_t>::infinity();
+        out.kilo_ohms[31] = std::numeric_limits<double>::infinity();
     }
     return true;
 }
