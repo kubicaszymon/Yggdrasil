@@ -16,3 +16,4 @@ qt_standard_project_setup(REQUIRES 6.12)
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 
 add_subdirectory(core)
+add_subdirectory(plugins)

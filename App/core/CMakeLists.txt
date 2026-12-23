@@ -1,7 +1,10 @@
 qt_add_executable(core
         main.cc
+        plugin_list.h
+        plugin_list.cc
         tray.h
         tray.cc
+        window_mask.h
 )
 
 # "core" is only our name for it, the user sees Yggdrasil
@@ -16,9 +19,11 @@ set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 qt_add_qml_module(core
         URI Yggdrasil.Core
         QML_FILES
+            qml/GrowAnimation.qml
             qml/IconButton.qml
             qml/Main.qml
             qml/PageHeader.qml
+            qml/PluginRow.qml
             qml/PluginTree.qml
             qml/SettingsPage.qml
             qml/TextButton.qml
@@ -31,6 +36,7 @@ qt_add_qml_module(core
             assets/icons/back.svg
             assets/icons/gear.svg
             assets/icons/hide.svg
+            assets/icons/refresh.svg
 )
 
 # icon of the .exe file

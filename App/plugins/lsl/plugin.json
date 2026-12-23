@@ -1,0 +1,7 @@
+{
+    "id": "lsl",
+    "name": "LSL capture",
+    "version": "0.1.0",
+    "executable": "lsl",
+    "restart": "auto"
+}

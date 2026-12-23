@@ -6,7 +6,12 @@ Window {
 
     property bool open: false
     property bool settingsOpen: false
-    readonly property int pageHeight: header.height + (settingsOpen ? settings.implicitHeight : tree.implicitHeight)
+    readonly property int pageHeight: fit(settingsOpen ? settings.implicitHeight : tree.implicitHeight)
+
+    // Adds the header, the panel cannot be higher than the screen
+    function fit(height: int): int {
+        return Math.min(header.height + height, tray.freeArea.height - 12);
+    }
 
     function showPanel(): void {
         settingsOpen = false;
@@ -21,19 +26,22 @@ Window {
         slide(0);
     }
 
-    // Only the panel is animated. The window grows before it and shrinks after
-    // it, because changing the size of a window in every frame makes it flicker.
+    // Only the panel moves. The window keeps its size, because its content
+    // jumps for a moment when the size changes.
     function slide(height: int): void {
-        place(Math.max(panel.height, height));
-        visible = true;
         animation.to = height;
+        place();
+        visible = true;
         animation.restart();
     }
 
-    // Puts the window in the corner, 12 px from the edge of the screen
-    function place(height: int): void {
+    // Puts the window above the taskbar, 12 px from the edge of the screen
+    function place(): void {
         const area = tray.freeArea;
-        setGeometry(area.x + area.width - width - 12, area.y + area.height - height, width, height);
+        setGeometry(area.x + area.width - width - 12, area.y, width, area.height);
+        // The window is empty above the panel and does not take clicks there
+        const height = Math.max(panel.height, animation.to);
+        WindowMask.set(window, Qt.rect(0, area.height - height, width, height));
     }
 
     width: 400
@@ -54,24 +62,25 @@ Window {
 
     Component.onCompleted: showPanel()
 
+    PluginList {
+        id: pluginList
+    }
+
     Tray {
         id: tray
 
         onClicked: window.open ? window.hidePanel() : window.showPanel()
-        onFreeAreaChanged: window.place(window.height)
+        onFreeAreaChanged: window.place()
     }
 
-    NumberAnimation {
+    GrowAnimation {
         id: animation
 
         target: panel
         property: "height"
-        duration: 350
-        easing.type: Easing.Bezier
-        easing.bezierCurve: [0.3, 0, 0.2, 1, 1, 1]
         onFinished: {
             if (window.open)
-                window.place(panel.height);
+                window.place();
             else
                 window.visible = false;
         }
@@ -102,16 +111,21 @@ Window {
             id: tree
 
             visible: !window.settingsOpen
+            anchors.top: header.bottom
             anchors.bottom: parent.bottom
             width: parent.width
+            plugins: pluginList
+            onChangeFolderClicked: window.settingsOpen = true
         }
 
         SettingsPage {
             id: settings
 
             visible: window.settingsOpen
+            anchors.top: header.bottom
             anchors.bottom: parent.bottom
             width: parent.width
+            plugins: pluginList
         }
     }
 }

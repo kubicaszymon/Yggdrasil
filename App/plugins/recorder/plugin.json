@@ -1,0 +1,7 @@
+{
+    "id": "recorder",
+    "name": "Recording",
+    "version": "0.1.0",
+    "executable": "recorder",
+    "restart": "auto"
+}
