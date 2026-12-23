@@ -1,24 +1,39 @@
 import QtQuick
+import QtQuick.Layouts
 import QtQuick.Shapes
 
-// A branch of the tree with the name of a plugin
+// A branch of the tree with the name of a plugin and its buttons
 Item {
     id: row
 
-    required property int index
-    required property string name
-    required property string error
-    readonly property bool broken: error !== ""
+    required property Plugin plugin
     property bool grown: false
+    property bool startAllowed: true
+    // Shows the question "Stop ...?" instead of the name
+    property bool asking: false
 
     // Visible part of the branch, from 0 to 1
     property real branchLength: grown ? 1 : 0
+    property color branchColor: {
+        if (plugin.error !== "")
+            return Theme.warning;
+        return plugin.alive ? Theme.tree : Theme.branch;
+    }
+
+    signal stopClicked
+    signal cancelClicked
 
     opacity: grown ? 1 : 0
 
     Behavior on branchLength {
         GrowAnimation {
             duration: 450
+        }
+    }
+
+    Behavior on branchColor {
+        ColorAnimation {
+            duration: 300
         }
     }
 
@@ -37,7 +52,7 @@ Item {
 
         ShapePath {
             strokeWidth: 5
-            strokeColor: row.broken ? Theme.warning : Theme.branch
+            strokeColor: row.branchColor
             fillColor: "transparent"
             capStyle: ShapePath.RoundCap
             trim.end: row.branchLength
@@ -48,30 +63,90 @@ Item {
         }
     }
 
-    Column {
+    RowLayout {
         anchors.left: branch.right
         anchors.right: parent.right
-        anchors.verticalCenter: parent.verticalCenter
-        spacing: 4
+        height: parent.height
+        spacing: row.asking ? 8 : 4
 
-        Text {
-            width: parent.width
-            text: row.name
-            textFormat: Text.PlainText
-            elide: Text.ElideRight
-            color: Theme.text
-            font.pixelSize: 18
-            font.bold: true
+        Column {
+            Layout.fillWidth: true
+            spacing: 4
+
+            Text {
+                width: parent.width
+                text: row.asking ? "Stop " + row.plugin.name + "?" : row.plugin.name
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                maximumLineCount: row.asking ? 2 : 1
+                elide: Text.ElideRight
+                color: Theme.text
+                font.pixelSize: 18
+                font.bold: true
+            }
+
+            Text {
+                visible: !row.asking && text !== ""
+                width: parent.width
+                text: {
+                    switch (row.plugin.status) {
+                    case Plugin.Running:
+                        return "Running";
+                    case Plugin.Stopping:
+                        return "Stopping";
+                    case Plugin.Stuck:
+                        return "Does not close";
+                    default:
+                        return row.plugin.error;
+                    }
+                }
+                textFormat: Text.PlainText
+                elide: Text.ElideRight
+                color: row.plugin.error !== "" ? Theme.warning : Theme.softText
+                font.pixelSize: 15
+            }
         }
 
-        Text {
-            visible: row.broken
-            width: parent.width
-            text: row.error
-            textFormat: Text.PlainText
-            elide: Text.ElideRight
-            color: Theme.warning
-            font.pixelSize: 15
+        TextButton {
+            visible: row.startAllowed && row.plugin.status === Plugin.Stopped
+            highlighted: true
+            text: "Start"
+            onClicked: row.plugin.start()
+        }
+
+        TextButton {
+            id: stopButton
+
+            visible: !row.asking && (enabled || row.plugin.status === Plugin.Stopping)
+            enabled: row.plugin.status === Plugin.Running
+            text: "Stop"
+            onClicked: row.stopClicked()
+        }
+
+        TextButton {
+            visible: row.plugin.status === Plugin.Stuck
+            warning: true
+            text: "Force stop"
+            onClicked: row.plugin.forceStop()
+        }
+
+        // Buttons of the question
+        TextButton {
+            visible: row.asking
+            warning: true
+            text: "Stop"
+            onClicked: row.plugin.stop()
+        }
+
+        TextButton {
+            visible: row.asking
+            text: "Cancel"
+            onClicked: row.cancelClicked()
+            // Enter pressed by accident must not stop anything
+            onVisibleChanged: {
+                if (visible)
+                    forceActiveFocus(stopButton.focusReason);
+            }
         }
     }
 }

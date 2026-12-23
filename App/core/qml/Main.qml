@@ -6,6 +6,9 @@ Window {
 
     property bool open: false
     property bool settingsOpen: false
+    property bool quitting: false
+    // After Quit the program waits until all plugins are closed
+    readonly property bool finished: quitting && pluginList.aliveCount === 0
     readonly property int pageHeight: fit(settingsOpen ? settings.implicitHeight : tree.implicitHeight)
 
     // Adds the header, the panel cannot be higher than the screen
@@ -15,6 +18,7 @@ Window {
 
     function showPanel(): void {
         settingsOpen = false;
+        tree.asked = null;
         open = true;
         slide(pageHeight);
         raise();
@@ -24,6 +28,14 @@ Window {
     function hidePanel(): void {
         open = false;
         slide(0);
+    }
+
+    function quit(): void {
+        quitting = true;
+        pluginList.stopAll();
+        // The tree shows which plugins are not closed yet
+        if (!finished)
+            settingsOpen = false;
     }
 
     // Only the panel moves. The window keeps its size, because its content
@@ -48,6 +60,9 @@ Window {
     title: "Yggdrasil"
     color: "transparent"
     flags: Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint
+
+    // Qt.quit() would first ask the window, and the window only hides
+    onFinishedChanged: Qt.exit(0)
 
     onPageHeightChanged: {
         if (open)
@@ -114,8 +129,9 @@ Window {
             anchors.top: header.bottom
             anchors.bottom: parent.bottom
             width: parent.width
-            plugins: pluginList
-            onChangeFolderClicked: window.settingsOpen = true
+            plugins: pluginList.plugins
+            folder: pluginList.folder
+            startAllowed: !window.quitting
         }
 
         SettingsPage {
@@ -125,7 +141,8 @@ Window {
             anchors.top: header.bottom
             anchors.bottom: parent.bottom
             width: parent.width
-            plugins: pluginList
+            aliveCount: pluginList.aliveCount
+            onQuitClicked: window.quit()
         }
     }
 }

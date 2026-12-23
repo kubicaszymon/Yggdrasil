@@ -1,5 +1,7 @@
 qt_add_executable(core
         main.cc
+        plugin.h
+        plugin.cc
         plugin_list.h
         plugin_list.cc
         tray.h
@@ -36,7 +38,6 @@ qt_add_qml_module(core
             assets/icons/back.svg
             assets/icons/gear.svg
             assets/icons/hide.svg
-            assets/icons/refresh.svg
 )
 
 # icon of the .exe file
@@ -53,15 +54,4 @@ target_link_libraries(core PRIVATE
         Qt6::Widgets
 )
 
-# copy the Qt libraries next to the program, it does not start without them
-if(WIN32)
-    add_custom_command(TARGET core POST_BUILD
-            COMMAND Qt6::windeployqt
-                --verbose 0
-                --no-translations
-                --no-compiler-runtime
-                --qmldir ${CMAKE_CURRENT_SOURCE_DIR}/qml
-                $<TARGET_FILE:core>
-            VERBATIM
-    )
-endif()
+deploy_qt(core)

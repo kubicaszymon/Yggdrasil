@@ -8,14 +8,18 @@ import QtQuick.Shapes
 Flickable {
     id: tree
 
-    required property PluginList plugins
-    readonly property int found: plugins.count
+    required property list<Plugin> plugins
+    // Shown when there are no plugins
+    required property string folder
+    property bool startAllowed: true
+    // The plugin from the question "Stop ...?", there is only one at a time
+    property Plugin asked: null
+
+    readonly property int found: plugins.length
     // Branches grow one after another, this is how many are there now
     property int branches: 0
     readonly property int branchHeight: 46
     property real trunkHeight: branches > 0 ? branches * branchHeight - 16 : 34
-
-    signal changeFolderClicked
 
     implicitHeight: {
         if (found === 0)
@@ -29,12 +33,21 @@ Flickable {
     boundsBehavior: Flickable.StopAtBounds
     clip: true
 
-    onFoundChanged: branches = Math.min(branches, found)
+    onVisibleChanged: asked = null
 
     ScrollBar.vertical: ScrollBar {}
 
     Behavior on trunkHeight {
         GrowAnimation {}
+    }
+
+    // The question disappears when the plugin stops, also by itself
+    Connections {
+        target: tree.asked
+
+        function onStatusChanged(): void {
+            tree.asked = null;
+        }
     }
 
     Timer {
@@ -90,11 +103,19 @@ Flickable {
         model: tree.plugins
 
         PluginRow {
+            required property int index
+            required property Plugin modelData
+
+            plugin: modelData
             x: 34
             y: tree.contentHeight - (index + 1) * tree.branchHeight - 14
             width: tree.width - x - 12
             height: tree.branchHeight
             grown: index < tree.branches
+            startAllowed: tree.startAllowed
+            asking: tree.asked === plugin
+            onStopClicked: tree.asked = plugin
+            onCancelClicked: tree.asked = null
         }
     }
 
@@ -114,17 +135,11 @@ Flickable {
 
         Text {
             width: parent.width
-            bottomPadding: 9
-            text: tree.plugins.folder
+            text: tree.folder
             textFormat: Text.PlainText
             wrapMode: Text.Wrap
             lineHeight: 1.35
             color: Theme.softText
-        }
-
-        TextButton {
-            text: "Change folder"
-            onClicked: tree.changeFolderClicked()
         }
     }
 }

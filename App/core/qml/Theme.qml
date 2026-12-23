@@ -13,6 +13,7 @@ QtObject {
     readonly property color branch: "#5C8A77"
 
     readonly property color text: "#F0F5E6"
+    readonly property color textHover: "#D5E3CC"
     readonly property color softText: "#A9C6B8"
 
     readonly property color warning: "#FF9C80"

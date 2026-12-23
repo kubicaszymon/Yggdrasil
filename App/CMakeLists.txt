@@ -12,8 +12,26 @@ endif()
 find_package(Qt6 6.12 REQUIRED COMPONENTS Quick QuickControls2 Svg Widgets)
 qt_standard_project_setup(REQUIRES 6.12)
 
-# built programs land in one folder
+# the core and the plugins land in one folder with one copy of Qt
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+
+# copies the Qt libraries next to a program, it does not start without them
+set_property(GLOBAL PROPERTY JOB_POOLS deploy=1)
+function(deploy_qt target)
+    if(WIN32)
+        add_custom_command(TARGET ${target} POST_BUILD
+                COMMAND Qt6::windeployqt
+                    --verbose 0
+                    --no-translations
+                    --no-compiler-runtime
+                    --qmldir ${CMAKE_CURRENT_SOURCE_DIR}/qml
+                    $<TARGET_FILE:${target}>
+                VERBATIM
+        )
+        # two programs must not copy to the same folder at the same time
+        set_target_properties(${target} PROPERTIES JOB_POOL_LINK deploy)
+    endif()
+endfunction()
 
 add_subdirectory(core)
 add_subdirectory(plugins)
