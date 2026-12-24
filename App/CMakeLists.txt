@@ -9,7 +9,13 @@ if(MSVC)
     list(APPEND CMAKE_PREFIX_PATH C:/Qt/6.12.1/msvc2022_64)
 endif()
 
-find_package(Qt6 6.12 REQUIRED COMPONENTS Quick QuickControls2 Svg Widgets)
+find_package(Qt6 6.12 REQUIRED COMPONENTS
+        Network
+        Quick
+        QuickControls2
+        Svg
+        Widgets
+)
 qt_standard_project_setup(REQUIRES 6.12)
 
 # the core and the plugins land in one folder with one copy of Qt
@@ -33,5 +39,6 @@ function(deploy_qt target)
     endif()
 endfunction()
 
+add_subdirectory(common)
 add_subdirectory(core)
 add_subdirectory(plugins)

@@ -20,6 +20,7 @@ Item {
         return plugin.alive ? Theme.tree : Theme.branch;
     }
 
+    signal settingsClicked
     signal stopClicked
     signal cancelClicked
 
@@ -90,8 +91,12 @@ Item {
                 width: parent.width
                 text: {
                     switch (row.plugin.status) {
+                    case Plugin.Starting:
+                        return "Starting";
                     case Plugin.Running:
-                        return "Running";
+                        if (row.plugin.restarts === 0)
+                            return "Running";
+                        return "Running, " + row.plugin.restarts + (row.plugin.restarts === 1 ? " restart" : " restarts");
                     case Plugin.Stopping:
                         return "Stopping";
                     case Plugin.Stuck:
@@ -107,6 +112,15 @@ Item {
             }
         }
 
+        // It has no hint, because after Stop the mouse is just above it.
+        IconButton {
+            visible: !row.asking && row.startAllowed && row.plugin.status !== Plugin.Broken
+            enabled: row.plugin.status !== Plugin.Stopping
+            Accessible.name: "Settings of " + row.plugin.name
+            icon.source: "../assets/icons/gear.svg"
+            onClicked: row.settingsClicked()
+        }
+
         TextButton {
             visible: row.startAllowed && row.plugin.status === Plugin.Stopped
             highlighted: true
@@ -118,7 +132,7 @@ Item {
             id: stopButton
 
             visible: !row.asking && (enabled || row.plugin.status === Plugin.Stopping)
-            enabled: row.plugin.status === Plugin.Running
+            enabled: row.plugin.canStop
             text: "Stop"
             onClicked: row.stopClicked()
         }

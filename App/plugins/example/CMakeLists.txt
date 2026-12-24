@@ -10,7 +10,7 @@ qt_add_qml_module(example
         QML_FILES qml/Main.qml
 )
 
-target_link_libraries(example PRIVATE Qt6::Quick)
+target_link_libraries(example PRIVATE common Qt6::Quick)
 deploy_qt(example)
 
 # building the core builds its plugins too

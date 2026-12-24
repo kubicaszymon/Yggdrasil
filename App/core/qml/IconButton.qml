@@ -1,7 +1,8 @@
 import QtQuick
 import QtQuick.Controls.Basic
 
-// Square button with an icon, its text is shown only as a hint
+// Square button with an icon. Its text is shown only as a hint, a button
+// without a text has no hint.
 Button {
     id: button
 
@@ -11,6 +12,8 @@ Button {
     icon.width: 24
     icon.height: 24
     icon.color: hovered ? Theme.text : Theme.softText
+    // Clearly dimmed when it cannot be clicked
+    opacity: enabled ? 1 : 0.3
 
     background: Rectangle {
         radius: 4
@@ -22,7 +25,7 @@ Button {
     // Under the button, because nothing is shown above the panel
     ToolTip {
         y: button.height + 3
-        visible: button.hovered
+        visible: button.hovered && text !== ""
         delay: 600
         text: button.text
     }

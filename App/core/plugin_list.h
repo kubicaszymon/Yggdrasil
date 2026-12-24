@@ -17,24 +17,30 @@ namespace yggdrasil {
 class PluginList : public QObject {
   Q_OBJECT
   QML_ELEMENT
+  QML_UNCREATABLE("main() creates the list")
   // The plugin folder as a text for the user
   Q_PROPERTY(QString folder READ folder CONSTANT)
   Q_PROPERTY(QQmlListProperty<yggdrasil::Plugin> plugins READ plugins CONSTANT)
-  // Number of plugins whose process exists
-  Q_PROPERTY(int aliveCount READ alive_count NOTIFY aliveCountChanged)
+  // Number of plugins that have not ended
+  Q_PROPERTY(int aliveCount READ alive_count NOTIFY changed)
+  // True when a plugin has crashed or does not respond
+  Q_PROPERTY(bool trouble READ trouble NOTIFY changed)
 
  public:
-  explicit PluginList(QObject* parent = nullptr);
+  explicit PluginList(quint16 core_port, QObject* parent = nullptr);
 
   QString folder() const { return QDir::toNativeSeparators(folder_.path()); }
   QQmlListProperty<Plugin> plugins() { return {this, &plugins_}; }
   int alive_count() const;
+  bool trouble() const;
+  // Returns null when no working plugin has this id.
+  Plugin* Find(const QString& id) const;
 
   // Asks all running plugins to close.
   Q_INVOKABLE void stopAll();
 
  signals:
-  void aliveCountChanged();
+  void changed();
 
  private:
   const QDir folder_;

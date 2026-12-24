@@ -10,7 +10,8 @@ Flickable {
 
     required property list<Plugin> plugins
     // Shown when there are no plugins
-    required property string folder
+    required property string emptyTitle
+    required property string emptyText
     property bool startAllowed: true
     // The plugin from the question "Stop ...?", there is only one at a time
     property Plugin asked: null
@@ -20,6 +21,8 @@ Flickable {
     property int branches: 0
     readonly property int branchHeight: 46
     property real trunkHeight: branches > 0 ? branches * branchHeight - 16 : 34
+
+    signal settingsClicked(plugin: Plugin)
 
     implicitHeight: {
         if (found === 0)
@@ -41,12 +44,13 @@ Flickable {
         GrowAnimation {}
     }
 
-    // The question disappears when the plugin stops, also by itself
+    // The question disappears when the plugin ends by itself
     Connections {
         target: tree.asked
 
         function onStatusChanged(): void {
-            tree.asked = null;
+            if (!tree.asked.canStop)
+                tree.asked = null;
         }
     }
 
@@ -114,6 +118,7 @@ Flickable {
             grown: index < tree.branches
             startAllowed: tree.startAllowed
             asking: tree.asked === plugin
+            onSettingsClicked: tree.settingsClicked(plugin)
             onStopClicked: tree.asked = plugin
             onCancelClicked: tree.asked = null
         }
@@ -128,14 +133,16 @@ Flickable {
         width: tree.width - x - 20
 
         Text {
-            text: "No plugins in this folder:"
+            width: parent.width
+            text: tree.emptyTitle
+            wrapMode: Text.Wrap
             lineHeight: 1.35
             color: Theme.text
         }
 
         Text {
             width: parent.width
-            text: tree.folder
+            text: tree.emptyText
             textFormat: Text.PlainText
             wrapMode: Text.Wrap
             lineHeight: 1.35

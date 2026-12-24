@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 
-// Settings of the core, so far only Quit
+// Settings of the core
 ColumnLayout {
     id: page
 
@@ -16,6 +16,43 @@ ColumnLayout {
 
     // The question must not wait here when the page is opened again
     onVisibleChanged: asking = false
+
+    CoreSettings {
+        id: settings
+    }
+
+    RowLayout {
+        Layout.fillWidth: true
+        Layout.leftMargin: 20
+        Layout.rightMargin: 20
+        Layout.topMargin: 8
+        Layout.bottomMargin: 28
+        spacing: 8
+
+        Column {
+            Layout.fillWidth: true
+            spacing: 5
+
+            Text {
+                text: "Port"
+                color: Theme.text
+                font.bold: true
+            }
+
+            Text {
+                text: "Used after the next start"
+                color: Theme.softText
+                font.pixelSize: 15
+            }
+        }
+
+        NumberField {
+            implicitWidth: 100
+            implicitHeight: 44
+            number: settings.port
+            onEntered: number => settings.port = number
+        }
+    }
 
     Item {
         Layout.fillHeight: true

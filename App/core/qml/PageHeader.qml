@@ -32,6 +32,8 @@ Item {
             id: titleText
 
             Layout.fillWidth: true
+            textFormat: Text.PlainText
+            elide: Text.ElideRight
             color: Theme.text
             font.family: "Grenze"
             font.pixelSize: 26

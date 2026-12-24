@@ -1,9 +1,20 @@
 qt_add_executable(core
+        core_settings.h
+        core_settings.cc
+        kill_process.h
+        kill_process.cc
+        log.h
+        log.cc
         main.cc
         plugin.h
         plugin.cc
         plugin_list.h
         plugin_list.cc
+        plugin_options.h
+        plugin_options.cc
+        plugin_server.h
+        plugin_server.cc
+        settings_file.h
         tray.h
         tray.cc
         window_mask.h
@@ -24,7 +35,10 @@ qt_add_qml_module(core
             qml/GrowAnimation.qml
             qml/IconButton.qml
             qml/Main.qml
+            qml/NumberField.qml
+            qml/OptionSwitch.qml
             qml/PageHeader.qml
+            qml/PluginPage.qml
             qml/PluginRow.qml
             qml/PluginTree.qml
             qml/SettingsPage.qml
@@ -45,9 +59,8 @@ if(WIN32)
     target_sources(core PRIVATE app.rc)
 endif()
 
-target_include_directories(core PRIVATE ${PROJECT_SOURCE_DIR})
-
 target_link_libraries(core PRIVATE
+        common
         Qt6::Quick
         Qt6::QuickControls2
         Qt6::Svg
