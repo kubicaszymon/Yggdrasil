@@ -6,6 +6,7 @@
 #include <QList>
 #include <QNetworkDatagram>
 #include <QNetworkInterface>
+#include <utility>
 
 #include "common/messages.h"
 
@@ -13,8 +14,8 @@ namespace yggdrasil {
 
 namespace {
 
-// Addresses that reach every computer.
-QList<QHostAddress> Addresses() {
+// Addresses that reach every computer in the same network.
+QList<QHostAddress> CommonAddresses() {
   // This computer is first, it can be reached also without any network.
   QList<QHostAddress> addresses = {QHostAddress(QHostAddress::LocalHost)};
   // Every card is asked separately, because Windows sends a packet for
@@ -39,8 +40,9 @@ AgentSearch::AgentSearch(QObject* parent) : QObject(parent) {
   timer_.setTimerType(Qt::PreciseTimer);
 }
 
-void AgentSearch::Start() {
+void AgentSearch::Start(const QStringList& addresses) {
   if (running()) return;
+  addresses_ = addresses;
   questions_left_ = kQuestions;
   Ask();
   timer_.start(kPause);
@@ -53,7 +55,11 @@ void AgentSearch::Ask() {
       QJsonDocument(
           QJsonObject{{"type", "who is there"}, {"version", kAgentVersion}})
           .toJson(QJsonDocument::Compact);
-  for (const QHostAddress& address : Addresses()) {
+  QList<QHostAddress> addresses = CommonAddresses();
+  for (const QString& address : std::as_const(addresses_)) {
+    addresses.append(QHostAddress(address));
+  }
+  for (const QHostAddress& address : std::as_const(addresses)) {
     for (quint16 port = kFirstAgentPort; port <= kLastAgentPort; ++port) {
       socket_.writeDatagram(question, address, port);
     }

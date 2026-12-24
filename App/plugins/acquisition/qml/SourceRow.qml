@@ -1,14 +1,12 @@
 import QtQuick
-import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import Yggdrasil.Ui
 
 // One source on the list
-AbstractButton {
+ListRow {
     id: row
 
     required property Source source
-    property bool chosen: false
 
     implicitHeight: 54
     horizontalPadding: 16
@@ -59,17 +57,6 @@ AbstractButton {
             textFormat: Text.PlainText
             color: Theme.softText
             font.pixelSize: 15
-        }
-    }
-
-    background: Rectangle {
-        color: row.chosen ? Theme.hover : Qt.alpha(Theme.hover, row.hovered ? 0.5 : 0)
-
-        FocusRing {
-            // The row has no edge of its own, so no gap is needed
-            anchors.margins: 0
-            radius: 0
-            visible: row.visualFocus
         }
     }
 }

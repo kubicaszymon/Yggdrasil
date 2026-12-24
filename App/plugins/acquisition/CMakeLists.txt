@@ -16,10 +16,19 @@ qt_add_qml_module(acquisition
         URI Yggdrasil.Acquisition
         DEPENDENCIES TARGET ui
         QML_FILES
+            qml/AddressPage.qml
+            qml/ListRow.qml
             qml/Main.qml
+            qml/ScrollColumn.qml
+            qml/SmallIconButton.qml
             qml/SourceBar.qml
             qml/SourceRow.qml
-        RESOURCES assets/acquisition.ico
+        RESOURCES
+            assets/acquisition.ico
+            assets/icons/add.svg
+            assets/icons/back.svg
+            assets/icons/refresh.svg
+            assets/icons/remove.svg
 )
 
 # icon of the .exe file
@@ -32,6 +41,7 @@ target_link_libraries(acquisition PRIVATE
         ui
         LSL::lsl
         Qt6::Quick
+        Qt6::Svg
         Qt6::Widgets
 )
 deploy_qt(acquisition)

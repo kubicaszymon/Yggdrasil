@@ -4,6 +4,7 @@
 #include <QHostAddress>
 #include <QObject>
 #include <QString>
+#include <QStringList>
 #include <QTimer>
 #include <QUdpSocket>
 #include <chrono>
@@ -24,7 +25,9 @@ class AgentSearch : public QObject {
   explicit AgentSearch(QObject* parent = nullptr);
 
   bool running() const { return timer_.isActive(); }
-  void Start();
+  // A question for everybody does not go through a router, so the given
+  // addresses are asked one by one.
+  void Start(const QStringList& addresses);
 
  signals:
   void runningChanged();
@@ -38,6 +41,7 @@ class AgentSearch : public QObject {
 
   QUdpSocket socket_;
   QTimer timer_;
+  QStringList addresses_;
   int questions_left_ = 0;
 };
 

@@ -17,6 +17,7 @@ qt_add_qml_module(ui
         QML_FILES
             qml/FocusRing.qml
             qml/IconButton.qml
+            qml/InputField.qml
             qml/NumberField.qml
             qml/OptionSwitch.qml
             qml/TextButton.qml

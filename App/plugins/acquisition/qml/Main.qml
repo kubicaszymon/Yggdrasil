@@ -121,6 +121,24 @@ Window {
                 color: Theme.softText
                 font.pixelSize: 15
             }
+
+            Row {
+                anchors.horizontalCenter: parent.horizontalCenter
+                topPadding: 6
+                spacing: 8
+                visible: parent.nothingFound
+
+                TextButton {
+                    text: "Refresh"
+                    onClicked: window.sources.search()
+                }
+
+                TextButton {
+                    text: "Add address"
+                    enabled: !bar.addingAddress
+                    onClicked: bar.addingAddress = true
+                }
+            }
         }
     }
 }

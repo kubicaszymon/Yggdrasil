@@ -6,6 +6,7 @@
 #include <QJsonArray>
 #include <QObject>
 #include <QString>
+#include <QStringList>
 #include <QTcpSocket>
 #include <QTimer>
 
@@ -24,6 +25,10 @@ class AgentConnection : public QObject {
 
   void Open(const QHostAddress& address, quint16 port);
 
+  // All addresses from which the agent has answered
+  const QStringList& addresses() const { return addresses_; }
+  void AddAddress(const QString& address);
+
  signals:
   void added(yggdrasil::Source* source);
   // The source is deleted a moment later.
@@ -39,6 +44,7 @@ class AgentConnection : public QObject {
   QTcpSocket socket_;
   QTimer alive_timer_;
   QTimer silence_;
+  QStringList addresses_;
   // By the id of the device
   QHash<QString, Source*> sources_;
 };
