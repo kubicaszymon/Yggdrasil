@@ -8,12 +8,22 @@ import Yggdrasil.Ui
 Item {
     id: bar
 
-    required property SourceList sources
+    required property SourceFinder sources
     property Source chosen: null
     property bool addingAddress: false
-    readonly property bool empty: list.count === 0
+    readonly property bool empty: devices.count + streams.count === 0
 
     signal sourceClicked(source: Source)
+
+    Component {
+        id: sourceRow
+
+        SourceRow {
+            width: rows.width
+            chosen: source === bar.chosen
+            onClicked: bar.sourceClicked(source)
+        }
+    }
 
     ColumnLayout {
         anchors.fill: parent
@@ -54,15 +64,41 @@ Item {
             Layout.fillHeight: true
 
             Repeater {
-                id: list
+                id: devices
 
-                model: bar.sources
+                model: bar.sources.devices
+                delegate: sourceRow
+            }
 
-                delegate: SourceRow {
-                    width: rows.width
-                    chosen: source === bar.chosen
-                    onClicked: bar.sourceClicked(source)
+            // Title of the streams
+            Item {
+                width: rows.width
+                height: 46
+                visible: streams.count > 0
+
+                Rectangle {
+                    y: 10
+                    width: parent.width
+                    height: 1
+                    color: Theme.divider
                 }
+
+                Text {
+                    x: 16
+                    y: 23
+                    height: 21
+                    text: "Other LSL streams"
+                    verticalAlignment: Text.AlignVCenter
+                    color: Theme.softText
+                    font.pixelSize: 15
+                }
+            }
+
+            Repeater {
+                id: streams
+
+                model: bar.sources.streams
+                delegate: sourceRow
             }
         }
     }

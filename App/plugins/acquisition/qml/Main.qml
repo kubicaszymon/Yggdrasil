@@ -5,7 +5,7 @@ import Yggdrasil.Ui
 Window {
     id: window
 
-    required property SourceList sources
+    required property SourceFinder sources
     // Null again when the source disappears
     property Source chosen: null
     property bool noteShown: false

@@ -1,0 +1,38 @@
+#ifndef YGGDRASIL_PLUGINS_ACQUISITION_LSL_MESSAGES_H_
+#define YGGDRASIL_PLUGINS_ACQUISITION_LSL_MESSAGES_H_
+
+#include <QByteArray>
+#include <QString>
+#include <optional>
+
+namespace yggdrasil {
+
+// Every LSL stream answers a question over UDP. The format comes from
+// docs/internals/discovery.md in liblsl.
+
+// All streams of one computer listen here, but only a question for everybody
+// reaches each of them.
+constexpr quint16 kLslPort = 16571;
+// Each stream also has a port of its own, the first free one of these.
+constexpr quint16 kFirstLslPort = 16572;
+constexpr quint16 kLastLslPort = 16603;
+
+// The answers come to the given port.
+QByteArray MakeLslQuestion(quint16 answer_port);
+
+// What a stream says about itself
+struct LslAnswer {
+  // Another one after every start of the stream
+  QString uid;
+  QString name;
+  QString type;
+  // The port of its own
+  quint16 port = 0;
+};
+
+// Empty when the packet is not a valid answer.
+std::optional<LslAnswer> ReadLslAnswer(const QByteArray& packet);
+
+}  // namespace yggdrasil
+
+#endif  // YGGDRASIL_PLUGINS_ACQUISITION_LSL_MESSAGES_H_

@@ -8,16 +8,16 @@
 
 namespace yggdrasil {
 
-// One row of the list: a device described by its agent. Later only its state
-// changes.
+// One row of the list: a device described by its agent or an LSL stream. Later
+// only its state changes.
 class Source : public QObject {
   Q_OBJECT
   QML_ELEMENT
-  QML_UNCREATABLE("SourceList creates the sources")
+  QML_UNCREATABLE("Agents and streams create the sources")
   Q_PROPERTY(QString name READ name CONSTANT)
   // Short type for the list, e.g. "EEG"
   Q_PROPERTY(QString type READ type CONSTANT)
-  // Long type for the details, e.g. "EEG amplifier"
+  // Long type for the details, e.g. "EEG amplifier" or "LSL stream"
   Q_PROPERTY(QString kind READ kind CONSTANT)
   // IP address or "this computer"
   Q_PROPERTY(QString address READ address CONSTANT)

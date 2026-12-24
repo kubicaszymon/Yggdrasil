@@ -8,7 +8,7 @@
 
 #include "common/core_connection.h"
 #include "common/ui/app_font.h"
-#include "plugins/acquisition/source_list.h"
+#include "plugins/acquisition/source_finder.h"
 
 int main(int argc, char* argv[]) {
   // The tray icon needs QApplication, QGuiApplication is not enough.
@@ -30,7 +30,7 @@ int main(int argc, char* argv[]) {
   const int lsl_version = lsl::library_version();
   qInfo("Acquisition: LSL %d.%d", lsl_version / 100, lsl_version % 100);
 
-  yggdrasil::SourceList sources;
+  yggdrasil::SourceFinder sources;
 
   yggdrasil::SetAppFont();
 

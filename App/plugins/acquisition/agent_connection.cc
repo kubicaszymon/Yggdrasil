@@ -1,6 +1,7 @@
 #include "plugins/acquisition/agent_connection.h"
 
 #include <QJsonObject>
+#include <QStringList>
 
 #include "common/messages.h"
 
@@ -30,10 +31,6 @@ void AgentConnection::Open(const QHostAddress& address, quint16 port) {
   silence_.start(kSilenceLimit);
   alive_timer_.start(kAliveInterval);
   socket_.connectToHost(address, port);
-}
-
-void AgentConnection::AddAddress(const QString& address) {
-  if (!addresses_.contains(address)) addresses_.append(address);
 }
 
 void AgentConnection::ReadMessages() {

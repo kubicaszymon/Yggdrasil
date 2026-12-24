@@ -53,8 +53,12 @@ ListRow {
         }
 
         Text {
+            Layout.maximumWidth: 100
             text: row.source.type
             textFormat: Text.PlainText
+            maximumLineCount: 1
+            elide: Text.ElideRight
+            horizontalAlignment: Text.AlignRight
             color: Theme.softText
             font.pixelSize: 15
         }

@@ -1,6 +1,7 @@
-#ifndef YGGDRASIL_PLUGINS_ACQUISITION_AGENT_SEARCH_H_
-#define YGGDRASIL_PLUGINS_ACQUISITION_AGENT_SEARCH_H_
+#ifndef YGGDRASIL_PLUGINS_ACQUISITION_NETWORK_SEARCH_H_
+#define YGGDRASIL_PLUGINS_ACQUISITION_NETWORK_SEARCH_H_
 
+#include <QByteArray>
 #include <QHostAddress>
 #include <QObject>
 #include <QString>
@@ -9,11 +10,13 @@
 #include <QUdpSocket>
 #include <chrono>
 
+#include "plugins/acquisition/lsl_messages.h"
+
 namespace yggdrasil {
 
-// Asks the whole network which agents are there. An agent is the program next
-// to a device.
-class AgentSearch : public QObject {
+// Asks the whole network which agents and LSL streams are there. An agent is
+// the program next to a device.
+class NetworkSearch : public QObject {
   Q_OBJECT
 
  public:
@@ -22,7 +25,7 @@ class AgentSearch : public QObject {
   static constexpr std::chrono::seconds kPause{1};
   static constexpr std::chrono::milliseconds kDuration = kQuestions * kPause;
 
-  explicit AgentSearch(QObject* parent = nullptr);
+  explicit NetworkSearch(QObject* parent = nullptr);
 
   bool running() const { return timer_.isActive(); }
   // A question for everybody does not go through a router, so the given
@@ -31,11 +34,16 @@ class AgentSearch : public QObject {
 
  signals:
   void runningChanged();
-  // One agent is found many times, once for every question and address.
-  void found(const QString& id, const QHostAddress& address, quint16 port);
+  // One agent or stream is found many times, once for every question and
+  // address.
+  void agentFound(const QString& id, const QHostAddress& address, quint16 port);
+  void streamFound(const yggdrasil::LslAnswer& stream,
+                   const QHostAddress& address);
 
  private:
   void Ask();
+  void Send(const QByteArray& question, const QHostAddress& address,
+            quint16 first_port, quint16 last_port);
   void ReadAnswers();
   void OnTimer();
 
@@ -47,4 +55,4 @@ class AgentSearch : public QObject {
 
 }  // namespace yggdrasil
 
-#endif  // YGGDRASIL_PLUGINS_ACQUISITION_AGENT_SEARCH_H_
+#endif  // YGGDRASIL_PLUGINS_ACQUISITION_NETWORK_SEARCH_H_

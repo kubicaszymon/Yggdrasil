@@ -8,7 +8,7 @@ import Yggdrasil.Ui
 ColumnLayout {
     id: page
 
-    required property SourceList sources
+    required property SourceFinder sources
     // The address in the field was asked and has not changed since then
     property bool asked: false
     readonly property bool noAnswer: asked && !sources.searching

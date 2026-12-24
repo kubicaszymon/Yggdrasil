@@ -1,11 +1,17 @@
 qt_add_executable(acquisition
         agent_connection.h
         agent_connection.cc
-        agent_search.h
-        agent_search.cc
+        lsl_messages.h
+        lsl_messages.cc
+        lsl_stream.h
+        lsl_stream.cc
         main.cc
+        network_search.h
+        network_search.cc
         source.h
         source.cc
+        source_finder.h
+        source_finder.cc
         source_list.h
         source_list.cc
 )
