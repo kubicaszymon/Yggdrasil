@@ -1,0 +1,7 @@
+{
+    "id": "acquisition",
+    "name": "Acquisition",
+    "version": "0.1.0",
+    "executable": "acquisition",
+    "restart": "auto"
+}
