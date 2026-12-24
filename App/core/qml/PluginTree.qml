@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Shapes
+import Yggdrasil.Ui
 
 // The tree, which is also a neuron. Every plugin is a branch with a synapse,
 // the first one is the lowest.

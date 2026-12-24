@@ -26,30 +26,20 @@ set_target_properties(core PROPERTIES
         WIN32_EXECUTABLE TRUE
 )
 
-# one shared object with colors instead of a new one in every file
-set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
-
 qt_add_qml_module(core
         URI Yggdrasil.Core
+        DEPENDENCIES TARGET ui
         QML_FILES
             qml/CellBody.qml
-            qml/FocusRing.qml
             qml/GrowAnimation.qml
-            qml/IconButton.qml
             qml/Main.qml
-            qml/NumberField.qml
-            qml/OptionSwitch.qml
             qml/PageHeader.qml
             qml/PluginPage.qml
             qml/PluginRow.qml
             qml/PluginTree.qml
             qml/SettingsPage.qml
-            qml/TextButton.qml
-            qml/Theme.qml
         RESOURCES
             assets/yggdrasil.ico
-            assets/fonts/AlegreyaSans-Bold.ttf
-            assets/fonts/AlegreyaSans-Regular.ttf
             assets/fonts/Grenze-Bold.ttf
             assets/icons/back.svg
             assets/icons/gear.svg
@@ -63,6 +53,7 @@ endif()
 
 target_link_libraries(core PRIVATE
         common
+        ui
         Qt6::Quick
         Qt6::QuickControls2
         Qt6::Svg

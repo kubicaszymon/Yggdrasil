@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Shapes
+import Yggdrasil.Ui
 
 // Bottom of the tree. The core is the body of a neuron, its roots are dendrites.
 Item {

@@ -2,7 +2,7 @@ pragma Singleton
 
 import QtQuick
 
-// Colors of the program
+// Colors of all our programs
 QtObject {
     readonly property color background: "#192634"
     readonly property color hover: "#27384A"

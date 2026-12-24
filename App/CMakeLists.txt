@@ -31,6 +31,7 @@ function(deploy_qt target)
                     --no-translations
                     --no-compiler-runtime
                     --qmldir ${CMAKE_CURRENT_SOURCE_DIR}/qml
+                    --qmldir ${PROJECT_SOURCE_DIR}/common/ui/qml
                     $<TARGET_FILE:${target}>
                 VERBATIM
         )

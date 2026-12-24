@@ -1,11 +1,11 @@
 #include <QApplication>
-#include <QFont>
 #include <QFontDatabase>
 #include <QIcon>
 #include <QQmlApplicationEngine>
 #include <QString>
 #include <QVariant>
 
+#include "common/ui/app_font.h"
 #include "core/core_settings.h"
 #include "core/plugin_list.h"
 #include "core/plugin_server.h"
@@ -44,12 +44,9 @@ int main(int argc, char* argv[]) {
   if (!port_free && yggdrasil::PluginServer::ShowOther(port)) return 0;
   settings.set_last_port(port_free ? port : 0);
 
+  yggdrasil::SetAppFont();
+  // Only the name Yggdrasil has its own font.
   QFontDatabase::addApplicationFont(Asset("fonts/Grenze-Bold.ttf"));
-  QFontDatabase::addApplicationFont(Asset("fonts/AlegreyaSans-Bold.ttf"));
-  QFontDatabase::addApplicationFont(Asset("fonts/AlegreyaSans-Regular.ttf"));
-  QFont font("Alegreya Sans");
-  font.setPixelSize(17);
-  app.setFont(font);
 
   QQmlApplicationEngine engine;
   engine.setInitialProperties({{"pluginList", QVariant::fromValue(&plugins)},

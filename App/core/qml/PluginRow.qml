@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Shapes
+import Yggdrasil.Ui
 
 // A branch of the tree with the name of a plugin and its buttons
 Item {

@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import Yggdrasil.Ui
 
 // Title of a page and the buttons next to it
 Item {

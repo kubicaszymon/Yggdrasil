@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import Yggdrasil.Ui
 
 // Window in the bottom right corner, just above the taskbar
 Window {

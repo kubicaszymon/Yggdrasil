@@ -27,7 +27,7 @@ Button {
         }
     }
 
-    // Under the button, because nothing is shown above the panel
+    // Under the button, because the core shows nothing above its panel
     ToolTip {
         y: button.height + 3
         visible: button.hovered && text !== ""
