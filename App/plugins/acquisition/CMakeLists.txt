@@ -1,11 +1,24 @@
-qt_add_executable(acquisition main.cc)
+qt_add_executable(acquisition
+        agent_connection.h
+        agent_connection.cc
+        agent_search.h
+        agent_search.cc
+        main.cc
+        source.h
+        source.cc
+        source_list.h
+        source_list.cc
+)
 
 set_target_properties(acquisition PROPERTIES WIN32_EXECUTABLE TRUE)
 
 qt_add_qml_module(acquisition
         URI Yggdrasil.Acquisition
         DEPENDENCIES TARGET ui
-        QML_FILES qml/Main.qml
+        QML_FILES
+            qml/Main.qml
+            qml/SourceBar.qml
+            qml/SourceRow.qml
         RESOURCES assets/acquisition.ico
 )
 

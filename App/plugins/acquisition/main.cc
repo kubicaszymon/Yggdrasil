@@ -4,9 +4,11 @@
 #include <QIcon>
 #include <QQmlApplicationEngine>
 #include <QStyleHints>
+#include <QVariant>
 
 #include "common/core_connection.h"
 #include "common/ui/app_font.h"
+#include "plugins/acquisition/source_list.h"
 
 int main(int argc, char* argv[]) {
   // The tray icon needs QApplication, QGuiApplication is not enough.
@@ -28,9 +30,12 @@ int main(int argc, char* argv[]) {
   const int lsl_version = lsl::library_version();
   qInfo("Acquisition: LSL %d.%d", lsl_version / 100, lsl_version % 100);
 
+  yggdrasil::SourceList sources;
+
   yggdrasil::SetAppFont();
 
   QQmlApplicationEngine engine;
+  engine.setInitialProperties({{"sources", QVariant::fromValue(&sources)}});
   engine.loadFromModule("Yggdrasil.Acquisition", "Main");
   if (engine.rootObjects().isEmpty()) return 1;
 
