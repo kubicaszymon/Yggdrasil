@@ -26,7 +26,7 @@ TextField {
         radius: 4
         color: Theme.field
         border.width: field.activeFocus ? 3 : 1
-        border.color: field.activeFocus ? "white" : Theme.border
+        border.color: field.activeFocus ? Theme.tree : Theme.border
     }
 
     onEditingFinished: {

@@ -18,8 +18,13 @@ Button {
     background: Rectangle {
         radius: 4
         color: button.hovered ? Theme.hover : "transparent"
-        border.width: button.visualFocus ? 3 : 0
-        border.color: "white"
+
+        FocusRing {
+            // The icon has no edge of its own, so no gap is needed
+            anchors.margins: 0
+            radius: parent.radius
+            visible: button.visualFocus
+        }
     }
 
     // Under the button, because nothing is shown above the panel

@@ -36,11 +36,10 @@ Button {
                 return button.hovered ? Theme.textHover : Theme.text;
             return button.hovered && button.enabled ? Theme.hover : "transparent";
         }
-        border.width: button.visualFocus ? 3 : 1
-        border.color: {
-            if (button.visualFocus)
-                return "white";
-            return button.warning || button.highlighted ? color : Theme.border;
+        border.color: button.warning || button.highlighted ? color : Theme.border
+
+        FocusRing {
+            visible: button.visualFocus
         }
     }
 }

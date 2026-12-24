@@ -4,19 +4,19 @@ import QtQuick
 
 // Colors of the program
 QtObject {
-    readonly property color background: "#17372F"
-    readonly property color hover: "#24493F"
-    readonly property color field: "#102A24"
-    readonly property color divider: "#34594E"
-    readonly property color border: "#5C8A77"
-    readonly property color tree: "#8FC3A0"
-    readonly property color branch: "#5C8A77"
+    readonly property color background: "#192634"
+    readonly property color hover: "#27384A"
+    readonly property color field: "#0F1A26"
+    readonly property color divider: "#374757"
+    readonly property color border: "#647D97"
+    readonly property color tree: "#88BCF2"
+    readonly property color branch: "#647D97"
 
-    readonly property color text: "#F0F5E6"
-    readonly property color textHover: "#D5E3CC"
-    readonly property color softText: "#A9C6B8"
+    readonly property color text: "#E8EDF3"
+    readonly property color textHover: "#CCD9E8"
+    readonly property color softText: "#A5B6C8"
 
-    readonly property color warning: "#FF9C80"
-    readonly property color warningHover: "#FFB39D"
-    readonly property color warningText: "#2B120A"
+    readonly property color warning: "#FAA969"
+    readonly property color warningHover: "#FCBE8F"
+    readonly property color warningText: "#2D1A0B"
 }

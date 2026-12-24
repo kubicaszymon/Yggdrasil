@@ -4,7 +4,8 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Shapes
 
-// The tree. Every plugin is a branch, the first one is the lowest.
+// The tree, which is also a neuron. Every plugin is a branch with a synapse,
+// the first one is the lowest.
 Flickable {
     id: tree
 
@@ -20,14 +21,18 @@ Flickable {
     // Branches grow one after another, this is how many are there now
     property int branches: 0
     readonly property int branchHeight: 46
-    property real trunkHeight: branches > 0 ? branches * branchHeight - 16 : 34
+    readonly property int rootsHeight: 74
+    // The trunk is the axon. It ends just above the bottom of the highest row.
+    property real trunkHeight: Math.max(30, (branches - 1) * branchHeight + 3.5)
+    // Half of the width of the trunk at its end, a short trunk is thicker
+    readonly property real endWidth: Math.max(2.5, 5.6 - 0.05 * trunkHeight)
 
     signal settingsClicked(plugin: Plugin)
 
     implicitHeight: {
         if (found === 0)
-            return empty.height + 41;
-        return branches > 0 ? branches * branchHeight + 20 : 66;
+            return Math.max(empty.height, rootsHeight) + 34;
+        return rootsHeight + (branches > 0 ? branches * branchHeight : 34);
     }
     // The tree stands on the bottom also when there is more place
     contentHeight: Math.max(implicitHeight, height)
@@ -35,6 +40,13 @@ Flickable {
     contentY: contentHeight - height
     boundsBehavior: Flickable.StopAtBounds
     clip: true
+
+    // Half of the width of the trunk at this height, 0 above its end
+    function trunkWidth(height: real): real {
+        if (height >= trunkHeight)
+            return 0;
+        return endWidth + (6.4 - endWidth) * (trunkHeight - height) / (trunkHeight - 12.8);
+    }
 
     onVisibleChanged: asked = null
 
@@ -62,47 +74,6 @@ Flickable {
         onTriggered: tree.branches += 1
     }
 
-    Shape {
-        x: 10
-        y: tree.contentHeight - height
-        width: 60
-        height: 34
-        preferredRendererType: Shape.CurveRenderer
-
-        // Trunk
-        ShapePath {
-            strokeWidth: -1
-            fillColor: Theme.tree
-            startX: 22
-            startY: 34
-
-            PathLine {
-                x: 25.5
-                y: 34 - tree.trunkHeight
-            }
-
-            PathLine {
-                x: 30.5
-                y: 34 - tree.trunkHeight
-            }
-
-            PathLine {
-                x: 34
-                y: 34
-            }
-        }
-
-        // Roots
-        ShapePath {
-            strokeWidth: -1
-            fillColor: Theme.tree
-
-            PathSvg {
-                path: "M4 34C18 30 25 19 26 0H30C31 19 38 30 52 34Z"
-            }
-        }
-    }
-
     Repeater {
         model: tree.plugins
 
@@ -111,10 +82,12 @@ Flickable {
             required property Plugin modelData
 
             plugin: modelData
-            x: 34
-            y: tree.contentHeight - (index + 1) * tree.branchHeight - 14
-            width: tree.width - x - 12
+            y: roots.y - (index + 1) * tree.branchHeight
+            width: tree.width - 12
             height: tree.branchHeight
+            // 18 is the place where a branch leaves the trunk
+            trunkWidth: tree.trunkWidth(index * tree.branchHeight + 18)
+            longTwig: index % 2 === 1
             grown: index < tree.branches
             startAllowed: tree.startAllowed
             asking: tree.asked === plugin
@@ -124,12 +97,48 @@ Flickable {
         }
     }
 
+    // Trunk, in front of the branches
+    Shape {
+        y: roots.y
+        preferredRendererType: Shape.CurveRenderer
+
+        ShapePath {
+            strokeWidth: -1
+            fillColor: Theme.tree
+            startX: 35.5
+            startY: -12
+
+            PathLine {
+                x: 42 - tree.endWidth
+                y: tree.endWidth - tree.trunkHeight
+            }
+
+            PathArc {
+                x: 42 + tree.endWidth
+                y: tree.endWidth - tree.trunkHeight
+                radiusX: tree.endWidth
+                radiusY: tree.endWidth
+            }
+
+            PathLine {
+                x: 48.5
+                y: -12
+            }
+        }
+    }
+
+    CellBody {
+        id: roots
+
+        y: tree.contentHeight - tree.rootsHeight
+    }
+
     Column {
         id: empty
 
         visible: tree.found === 0
-        x: 82
-        y: tree.contentHeight - height - 22
+        x: 102
+        y: tree.contentHeight - height - 26
         width: tree.width - x - 20
 
         Text {

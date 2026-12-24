@@ -35,8 +35,10 @@ Switch {
         height: 24
         radius: 12
         color: option.checked ? Theme.tree : Theme.divider
-        border.width: option.visualFocus ? 3 : 0
-        border.color: "white"
+
+        FocusRing {
+            visible: option.visualFocus
+        }
 
         Rectangle {
             x: option.checked ? 23 : 3
