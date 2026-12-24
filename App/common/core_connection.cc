@@ -2,6 +2,7 @@
 
 #include <QCoreApplication>
 #include <QHostAddress>
+#include <QMetaMethod>
 #include <QStringList>
 #include <QtLogging>
 
@@ -73,8 +74,13 @@ void CoreConnection::ReadMessages() {
     const QJsonObject message = ReadMessage(&socket_);
     const QString type = message["type"].toString();
     if (type == "shut down") {
-      // First closes the windows like a click on X, so they can save data.
-      QCoreApplication::quit();
+      if (isSignalConnected(
+              QMetaMethod::fromSignal(&CoreConnection::shutDownRequested))) {
+        emit shutDownRequested();
+      } else {
+        // First closes the windows like a click on X, so they can save data.
+        QCoreApplication::quit();
+      }
     } else if (type == "refused") {
       qCritical("The core refused this plugin: %s",
                 qUtf8Printable(message["reason"].toString()));

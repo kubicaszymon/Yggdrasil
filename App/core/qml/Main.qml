@@ -19,7 +19,7 @@ Window {
 
     // Adds the header, the panel cannot be higher than the screen
     function fit(height: int): int {
-        return Math.min(header.height + height, tray.freeArea.height - 12);
+        return Math.min(header.height + height, mainScreen.freeArea.height - 12);
     }
 
     function showPanel(): void {
@@ -55,7 +55,7 @@ Window {
 
     // Puts the window above the taskbar, 12 px from the edge of the screen
     function place(): void {
-        const area = tray.freeArea;
+        const area = mainScreen.freeArea;
         setGeometry(area.x + area.width - width - 12, area.y, width, area.height);
         // The window is empty above the panel and does not take clicks there
         const height = Math.max(panel.height, animation.to);
@@ -92,12 +92,15 @@ Window {
         }
     }
 
-    Tray {
-        id: tray
+    MainScreen {
+        id: mainScreen
 
+        onFreeAreaChanged: window.place()
+    }
+
+    Tray {
         alert: window.pluginList.trouble
         onClicked: window.open ? window.hidePanel() : window.showPanel()
-        onFreeAreaChanged: window.place()
     }
 
     GrowAnimation {

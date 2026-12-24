@@ -17,6 +17,11 @@ class CoreConnection : public QObject {
   // The id is the same as in plugin.json.
   explicit CoreConnection(const QString& id, QObject* parent = nullptr);
 
+ signals:
+  // The core is closing this plugin. A plugin that uses this signal must end by
+  // itself, all others are closed at once.
+  void shutDownRequested();
+
  private:
   // Sends "alive" or tries to connect, also when the core comes back.
   void OnTimer();

@@ -1,8 +1,10 @@
-# look shared by all programs with a window: colors, font, buttons
+# look shared by all programs with a window: colors, font, buttons, tray icon
 # such a program links ui and names it in DEPENDENCIES of its QML module
 qt_add_library(ui STATIC
         app_font.h
         app_font.cc
+        tray.h
+        tray.cc
 )
 
 # one shared object with colors instead of a new one in every file
@@ -25,4 +27,4 @@ qt_add_qml_module(ui
 )
 
 target_include_directories(ui PUBLIC ${PROJECT_SOURCE_DIR})
-target_link_libraries(ui PRIVATE Qt6::Quick)
+target_link_libraries(ui PRIVATE Qt6::Quick Qt6::Widgets)

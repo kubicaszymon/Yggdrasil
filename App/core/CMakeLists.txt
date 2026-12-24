@@ -6,6 +6,8 @@ qt_add_executable(core
         log.h
         log.cc
         main.cc
+        main_screen.h
+        main_screen.cc
         plugin.h
         plugin.cc
         plugin_list.h
@@ -15,8 +17,6 @@ qt_add_executable(core
         plugin_server.h
         plugin_server.cc
         settings_file.h
-        tray.h
-        tray.cc
         window_mask.h
 )
 
