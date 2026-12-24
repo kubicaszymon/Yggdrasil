@@ -1,0 +1,7 @@
+{
+    "id": "viewer",
+    "name": "Display",
+    "version": "0.1.0",
+    "executable": "viewer",
+    "restart": "manual"
+}
