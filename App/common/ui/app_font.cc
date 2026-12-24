@@ -14,6 +14,8 @@ void SetAppFont() {
 
   QFont font("Alegreya Sans");
   font.setPixelSize(17);
+  // Digits of the same height, this font has uneven ones by default.
+  font.setFeature("lnum", 1);
   QGuiApplication::setFont(font);
 }
 
