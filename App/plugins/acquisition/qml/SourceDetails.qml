@@ -4,12 +4,14 @@ import QtQuick
 import Yggdrasil.Ui
 
 // Name of a source and a form with its settings. Electrodes with known places
-// can be chosen on a head.
+// can be chosen on a head. After Start there is only text.
 Item {
     id: details
 
     // Null when the source disappears
     property Source source: null
+    readonly property bool working: source?.working ?? false
+    readonly property bool refused: (source?.refusal ?? "") !== ""
     // The first setting with electrodes, null when there is none
     readonly property Setting electrodes: {
         for (const setting of source?.settings ?? []) {
@@ -21,9 +23,10 @@ Item {
 
     // The user can prefer tiles, for all sources
     property bool headWanted: true
-    readonly property bool headShown: headWanted && headMap.fits
+    readonly property bool headShown: headWanted && headMap.fits && !working
 
     onSourceChanged: form.contentY = 0
+    onWorkingChanged: form.contentY = 0
 
     Column {
         x: 24
@@ -44,11 +47,15 @@ Item {
 
         Text {
             width: parent.width
-            text: details.source ? details.source.kind + ", " + details.source.address : ""
+            text: {
+                if (details.refused)
+                    return details.source.refusal;
+                return details.source ? details.source.kind + ", " + details.source.address : "";
+            }
             textFormat: Text.PlainText
             maximumLineCount: 1
             elide: Text.ElideRight
-            color: Theme.softText
+            color: details.refused ? Theme.warning : Theme.softText
             font.pixelSize: 15
         }
     }
@@ -59,7 +66,7 @@ Item {
         anchors.right: parent.right
         anchors.rightMargin: 24
         y: 24
-        visible: headMap.fits
+        visible: headMap.fits && !details.working
         head: details.headWanted
         onClicked: head => details.headWanted = head
     }
@@ -69,11 +76,13 @@ Item {
 
         y: 63
         width: details.headShown ? headMap.x : parent.width
-        height: parent.height - y
+        // Start is under the form, but next to the column of the head
+        height: parent.height - y - (details.headShown ? 22 : 70)
 
         Column {
             x: 24
             width: details.headShown ? 180 : Math.min(form.width - 48, 720)
+            visible: !details.working
             topPadding: 16
             spacing: 18
 
@@ -90,6 +99,14 @@ Item {
                 }
             }
         }
+
+        SourceSummary {
+            x: 24
+            width: Math.min(form.width - 48, 720)
+            visible: details.working
+            // Before Start it would only follow every click in the form
+            source: details.working ? details.source : null
+        }
     }
 
     HeadMap {
@@ -101,5 +118,17 @@ Item {
         height: parent.height - y - 8
         visible: details.headShown
         setting: details.electrodes
+        button: Qt.point(buttons.x - x, buttons.y - y)
+    }
+
+    StartStop {
+        id: buttons
+
+        anchors.right: parent.right
+        anchors.rightMargin: 24
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 22
+        width: Math.min(implicitWidth, parent.width - 48)
+        source: details.source
     }
 }

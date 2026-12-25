@@ -4,6 +4,7 @@
 #include <QHash>
 #include <QHostAddress>
 #include <QJsonArray>
+#include <QJsonObject>
 #include <QObject>
 #include <QString>
 #include <QTcpSocket>

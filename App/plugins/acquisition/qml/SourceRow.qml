@@ -15,14 +15,16 @@ ListRow {
     contentItem: RowLayout {
         spacing: 12
 
-        // Empty ring, because nothing is received yet
+        // Full when the device sends its data
         Rectangle {
+            readonly property bool full: row.source.state === "streaming"
+
             implicitWidth: 12
             implicitHeight: 12
             radius: 6
-            color: "transparent"
+            color: full ? Theme.tree : "transparent"
             border.width: 2
-            border.color: Theme.border
+            border.color: full ? Theme.tree : Theme.border
         }
 
         Column {
@@ -42,8 +44,7 @@ ListRow {
 
             Text {
                 width: parent.width
-                // "ready" is shown as "Ready"
-                text: row.source.state.charAt(0).toUpperCase() + row.source.state.slice(1)
+                text: row.source.stateName
                 textFormat: Text.PlainText
                 maximumLineCount: 1
                 elide: Text.ElideRight

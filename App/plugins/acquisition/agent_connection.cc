@@ -1,6 +1,5 @@
 #include "plugins/acquisition/agent_connection.h"
 
-#include <QJsonObject>
 #include <QStringList>
 
 #include "common/messages.h"
@@ -37,8 +36,12 @@ void AgentConnection::ReadMessages() {
   while (socket_.canReadLine()) {
     const QJsonObject message = ReadMessage(&socket_);
     silence_.start();
-    if (message["type"].toString() == "devices") {
+    const QString type = message["type"].toString();
+    if (type == "devices") {
       UpdateSources(message["devices"].toArray());
+    } else if (type == "refused") {
+      Source* source = sources_.value(message["device"].toString());
+      if (source != nullptr) source->Refuse(message["reason"].toString());
     }
   }
 }
@@ -56,7 +59,7 @@ void AgentConnection::UpdateSources(const QJsonArray& devices) {
     const QString id = device["id"].toString();
     gone.removeOne(id);
     if (Source* known = sources_.value(id)) {
-      known->set_state(device["state"].toString());
+      known->Update(device);
       continue;
     }
     // Inside one computer both sides have the same address.
@@ -64,6 +67,15 @@ void AgentConnection::UpdateSources(const QJsonArray& devices) {
     auto* source = new Source(
         device, here ? "this computer" : socket_.peerAddress().toString(),
         this);
+    connect(source, &Source::startRequested, this,
+            [this, id](const QJsonObject& values) {
+              WriteMessage(
+                  &socket_,
+                  {{"type", "start"}, {"device", id}, {"values", values}});
+            });
+    connect(source, &Source::stopRequested, this, [this, id] {
+      WriteMessage(&socket_, {{"type", "stop"}, {"device", id}});
+    });
     sources_.insert(id, source);
     emit added(source);
   }

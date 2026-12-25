@@ -1,7 +1,5 @@
 #include "plugins/acquisition/setting.h"
 
-#include <QJsonArray>
-#include <QJsonValue>
 #include <QVariant>
 #include <optional>
 
@@ -11,22 +9,40 @@ namespace yggdrasil {
 
 Setting::Setting(const QJsonObject& description, QObject* parent)
     : QObject(parent),
+      id_(description["id"].toString()),
       name_(description["name"].toString()),
       unit_(description["unit"].toString()),
-      many_(description["kind"].toString() == "many") {
-  const QJsonValue value = description["value"];
-  const QJsonArray chosen = many_ ? value.toArray() : QJsonArray{value};
+      many_(description["kind"].toString() == "many"),
+      raw_options_(description["options"].toArray()) {
   // Only the device knows if its names follow the 10-20 system.
   const bool standard_names = description["labelscheme"].toString() == "10-20";
-  for (const QJsonValue& option : description["options"].toArray()) {
-    // An option is a text or a number.
+  for (const QJsonValue& option : raw_options_) {
     const QString name = option.toVariant().toString();
     const std::optional<QPointF> place =
         standard_names ? PlaceOfElectrode(name) : std::nullopt;
     options_.append(name);
     places_.append(place ? QVariant(*place) : QVariant());
-    chosen_.append(chosen.contains(option));
   }
+  set_value(description["value"]);
+}
+
+QJsonValue Setting::value() const {
+  QJsonArray chosen;
+  for (qsizetype i = 0; i < chosen_.size(); ++i) {
+    if (chosen_[i]) chosen.append(raw_options_[i]);
+  }
+  return many_ ? QJsonValue(chosen) : chosen.at(0);
+}
+
+void Setting::set_value(const QJsonValue& value) {
+  const QJsonArray wanted = many_ ? value.toArray() : QJsonArray{value};
+  QList<bool> chosen;
+  for (const QJsonValue& option : raw_options_) {
+    chosen.append(wanted.contains(option));
+  }
+  if (chosen == chosen_) return;
+  chosen_ = chosen;
+  emit chosenChanged();
 }
 
 void Setting::click(int option) {

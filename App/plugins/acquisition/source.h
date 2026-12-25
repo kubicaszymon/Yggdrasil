@@ -11,8 +11,7 @@
 
 namespace yggdrasil {
 
-// One row of the list: a device described by its agent or an LSL stream. Later
-// only its state changes.
+// One row of the list: a device described by its agent or an LSL stream.
 class Source : public QObject {
   Q_OBJECT
   QML_ELEMENT
@@ -26,8 +25,19 @@ class Source : public QObject {
   Q_PROPERTY(QString address READ address CONSTANT)
   // Empty for an LSL stream
   Q_PROPERTY(QList<yggdrasil::Setting*> settings READ settings CONSTANT)
+  // Only an agent can start and stop its device, an LSL stream has none
+  Q_PROPERTY(bool hasAgent READ has_agent CONSTANT)
   // In the words of the agent, e.g. "ready" or "streaming"
-  Q_PROPERTY(QString state READ state NOTIFY stateChanged)
+  Q_PROPERTY(QString state READ state NOTIFY changed)
+  // The state for the user, e.g. "Ready"
+  Q_PROPERTY(QString stateName READ state_name NOTIFY changed)
+  // The device has started, so its settings cannot be changed
+  Q_PROPERTY(bool working READ working NOTIFY changed)
+  // After a click both are false until the agent answers
+  Q_PROPERTY(bool canStart READ can_start NOTIFY changed)
+  Q_PROPERTY(bool canStop READ can_stop NOTIFY changed)
+  // Why the agent refused the last Start, otherwise empty
+  Q_PROPERTY(QString refusal READ refusal NOTIFY changed)
 
  public:
   // The description comes from the message "devices".
@@ -39,19 +49,39 @@ class Source : public QObject {
   QString kind() const { return kind_; }
   QString address() const { return address_; }
   QList<Setting*> settings() const { return settings_; }
+  bool has_agent() const { return has_agent_; }
   QString state() const { return state_; }
-  void set_state(const QString& state);
+  QString state_name() const;
+  bool working() const { return state_ == "starting" || state_ == "streaming"; }
+  bool can_start() const;
+  bool can_stop() const { return working() && !waiting_; }
+  QString refusal() const { return refusal_; }
+
+  // Takes a new description from the agent.
+  void Update(const QJsonObject& description);
+  // The agent did not start the device.
+  void Refuse(const QString& reason);
+
+  Q_INVOKABLE void start();
+  Q_INVOKABLE void stop();
 
  signals:
-  void stateChanged();
+  void changed();
+  // The agent has to do it
+  void startRequested(const QJsonObject& values);
+  void stopRequested();
 
  private:
   const QString name_;
   const QString type_;
   const QString kind_;
   const QString address_;
+  const bool has_agent_;
   QList<Setting*> settings_;
   QString state_;
+  // True after Start and Stop, until the agent answers
+  bool waiting_ = false;
+  QString refusal_;
 };
 
 }  // namespace yggdrasil

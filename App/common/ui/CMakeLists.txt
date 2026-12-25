@@ -22,6 +22,7 @@ qt_add_qml_module(ui
             qml/OptionSwitch.qml
             qml/TextButton.qml
             qml/Theme.qml
+            qml/ValueRow.qml
         RESOURCES
             assets/fonts/AlegreyaSans-Bold.ttf
             assets/fonts/AlegreyaSans-Regular.ttf

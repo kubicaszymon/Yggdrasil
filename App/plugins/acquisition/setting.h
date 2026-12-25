@@ -1,7 +1,9 @@
 #ifndef YGGDRASIL_PLUGINS_ACQUISITION_SETTING_H_
 #define YGGDRASIL_PLUGINS_ACQUISITION_SETTING_H_
 
+#include <QJsonArray>
 #include <QJsonObject>
+#include <QJsonValue>
 #include <QList>
 #include <QObject>
 #include <QString>
@@ -33,6 +35,7 @@ class Setting : public QObject {
   // The description comes from the message "devices".
   Setting(const QJsonObject& description, QObject* parent);
 
+  QString id() const { return id_; }
   QString name() const { return name_; }
   QString unit() const { return unit_; }
   bool many() const { return many_; }
@@ -40,6 +43,11 @@ class Setting : public QObject {
   QVariantList places() const { return places_; }
   QList<bool> chosen() const { return chosen_; }
   int chosen_count() const { return static_cast<int>(chosen_.count(true)); }
+
+  // What is chosen, as in the messages: one option or a list of them.
+  // Undefined when none of the options is chosen and one is needed.
+  QJsonValue value() const;
+  void set_value(const QJsonValue& value);
 
   // One of many is added or removed, otherwise it replaces the chosen one.
   Q_INVOKABLE void click(int option);
@@ -49,9 +57,12 @@ class Setting : public QObject {
   void chosenChanged();
 
  private:
+  const QString id_;
   const QString name_;
   const QString unit_;
   const bool many_;
+  // As the device has written them, texts or numbers
+  const QJsonArray raw_options_;
   QStringList options_;
   QVariantList places_;
   QList<bool> chosen_;

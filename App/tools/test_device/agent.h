@@ -1,6 +1,7 @@
 #ifndef YGGDRASIL_TOOLS_TEST_DEVICE_AGENT_H_
 #define YGGDRASIL_TOOLS_TEST_DEVICE_AGENT_H_
 
+#include <QJsonObject>
 #include <QList>
 #include <QObject>
 #include <QString>
@@ -12,6 +13,8 @@
 #include <QVariantList>
 #include <QtQmlIntegration>
 
+#include "tools/test_device/device.h"
+
 namespace yggdrasil {
 
 // Answers in the network like the program next to a real device.
@@ -19,7 +22,7 @@ class Agent : public QObject {
   Q_OBJECT
   QML_ELEMENT
   Q_PROPERTY(QString name READ name CONSTANT)
-  Q_PROPERTY(QString deviceName READ device_name CONSTANT)
+  Q_PROPERTY(yggdrasil::Device* device READ device CONSTANT)
   // The same number for UDP and TCP, each copy has its own one
   Q_PROPERTY(int port READ port CONSTANT)
   // Short reason why nobody can connect, empty when it is possible
@@ -34,7 +37,7 @@ class Agent : public QObject {
   ~Agent() override;
 
   QString name() const { return name_; }
-  QString device_name() const { return device_name_; }
+  Device* device() const { return device_; }
   int port() const { return server_.serverPort(); }
   QString error() const { return error_; }
   QVariantList addresses() const { return addresses_; }
@@ -49,6 +52,9 @@ class Agent : public QObject {
   bool Listen(quint16 port);
   void AnswerQuestions();
   void OnConnection();
+  void OnMessage(QTcpSocket* client, const QJsonObject& message);
+  // Tells one computer what the device is, what it does and what can be set.
+  void SendDevices(QTcpSocket* client) const;
   void OnTimer();
   void UpdateAddresses();
 
@@ -59,7 +65,7 @@ class Agent : public QObject {
 
   QString id_;
   QString name_;
-  QString device_name_;
+  Device* device_;
   QString error_;
   QVariantList addresses_;
 };

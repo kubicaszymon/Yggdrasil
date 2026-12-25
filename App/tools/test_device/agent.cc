@@ -3,14 +3,12 @@
 #include <QHostAddress>
 #include <QJsonArray>
 #include <QJsonDocument>
-#include <QJsonObject>
 #include <QNetworkDatagram>
 #include <QNetworkInterface>
 #include <QSysInfo>
 #include <QVariantMap>
 
 #include "common/messages.h"
-#include "tools/test_device/device.h"
 
 namespace yggdrasil {
 
@@ -31,7 +29,10 @@ Agent::Agent(QObject* parent) : QObject(parent) {
   const QString suffix = number == 1 ? "" : QString(" %1").arg(number);
   id_ = "test-" + QSysInfo::machineHostName() + "-" + QString::number(number);
   name_ = "Test device" + suffix;
-  device_name_ = "Perun32 test" + suffix;
+  device_ = new Device("Perun32 test" + suffix, this);
+  connect(device_, &Device::changed, this, [this] {
+    for (QTcpSocket* client : clients_) SendDevices(client);
+  });
 
   UpdateAddresses();
   connect(&timer_, &QTimer::timeout, this, &Agent::OnTimer);
@@ -88,9 +89,9 @@ void Agent::OnConnection() {
     auto* silence = new QTimer(client);
     connect(silence, &QTimer::timeout, client, &QTcpSocket::abort);
     silence->start(kSilenceLimit);
-    connect(client, &QTcpSocket::readyRead, silence, [client, silence] {
+    connect(client, &QTcpSocket::readyRead, this, [this, client, silence] {
       while (client->canReadLine()) {
-        ReadMessage(client);
+        OnMessage(client, ReadMessage(client));
         silence->start();
       }
     });
@@ -102,10 +103,28 @@ void Agent::OnConnection() {
 
     clients_.append(client);
     emit clientsChanged();
-    WriteMessage(client,
-                 {{"type", "devices"},
-                  {"devices", QJsonArray{DescribeDevice(device_name_)}}});
+    SendDevices(client);
   }
+}
+
+void Agent::OnMessage(QTcpSocket* client, const QJsonObject& message) {
+  // "alive" is not about a device.
+  if (message["device"].toString() != Device::kId) return;
+  const QString type = message["type"].toString();
+  if (type == "start") {
+    const QString refusal = device_->Start(message["values"].toObject());
+    if (refusal.isEmpty()) return;
+    WriteMessage(
+        client,
+        {{"type", "refused"}, {"device", Device::kId}, {"reason", refusal}});
+  } else if (type == "stop") {
+    device_->Stop();
+  }
+}
+
+void Agent::SendDevices(QTcpSocket* client) const {
+  WriteMessage(client, {{"type", "devices"},
+                        {"devices", QJsonArray{device_->Describe()}}});
 }
 
 void Agent::OnTimer() {

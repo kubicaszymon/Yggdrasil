@@ -32,7 +32,7 @@ Window {
         spacing: 0
 
         Text {
-            text: agent.deviceName
+            text: agent.device.name
             color: Theme.text
             font.pixelSize: 24
             font.bold: true
@@ -109,22 +109,12 @@ Window {
             }
         }
 
-        RowLayout {
+        ValueRow {
+            Layout.fillWidth: true
             Layout.topMargin: 17
             visible: agent.error === ""
-
-            Text {
-                text: "Port"
-                color: Theme.text
-            }
-
-            Text {
-                Layout.fillWidth: true
-                text: agent.port
-                color: Theme.text
-                font.bold: true
-                horizontalAlignment: Text.AlignRight
-            }
+            name: "Port"
+            value: agent.port
         }
 
         RowLayout {
@@ -147,6 +137,39 @@ Window {
                 horizontalAlignment: Text.AlignRight
                 lineHeight: 26
                 lineHeightMode: Text.FixedHeight
+            }
+        }
+
+        // What the device does, with the settings of the last Start
+        ColumnLayout {
+            Layout.topMargin: 8
+            visible: agent.error === ""
+            spacing: 17
+
+            Rectangle {
+                Layout.fillWidth: true
+                implicitHeight: 1
+                color: Theme.divider
+            }
+
+            ValueRow {
+                Layout.fillWidth: true
+                name: "State"
+                // "ready" is shown as "Ready"
+                value: agent.device.state.charAt(0).toUpperCase() + agent.device.state.slice(1)
+            }
+
+            ValueRow {
+                Layout.fillWidth: true
+                name: "Sampling rate"
+                value: agent.device.rate + " Hz"
+            }
+
+            ValueRow {
+                Layout.fillWidth: true
+                name: "Channels"
+                value: agent.device.channels.length + " of " + agent.device.allChannels.length
+                details: agent.device.channels
             }
         }
     }

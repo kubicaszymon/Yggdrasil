@@ -8,6 +8,8 @@ Item {
 
     // Null when the source has no electrodes
     required property Setting setting
+    // Top left corner of the button at the bottom right, the head goes around it
+    required property point button
 
     // Only the options that have a place
     readonly property var electrodes: {
@@ -46,15 +48,14 @@ Item {
         const biggest = Math.max(210, 42 / nearest);
         for (let r = Math.floor(Math.min(width, biggest)); electrodeSize(r) >= 24; --r) {
             const high = space(r, reachUp, 15) + space(r, reachDown, 2);
-            if (2 * space(r, reachSide, 9) <= width && high <= height)
+            if (2 * space(r, reachSide, 9) <= width && high <= height && !coversButton(r))
                 return r;
         }
         return 0;
     }
     readonly property bool fits: radius > 0
 
-    readonly property int middleX: Math.round(width / 2)
-    readonly property int middleY: Math.round((height + space(radius, reachUp, 15) - space(radius, reachDown, 2)) / 2)
+    readonly property point middle: middleOf(radius)
 
     // Tab goes only to this electrode, the arrows go to the others
     property int current: 0
@@ -76,6 +77,20 @@ Item {
     // electrode that is behind the outline
     function space(r: int, reach: real, margin: int): real {
         return Math.max(outlineRadius(r) + margin, reach * r + electrodeSize(r) / 2);
+    }
+
+    function middleOf(r: int): point {
+        const y = (height + space(r, reachUp, 15) - space(r, reachDown, 2)) / 2;
+        return Qt.point(Math.round(width / 2), Math.round(y));
+    }
+
+    // True when the outline or an electrode is less than 8 pixels from the button
+    function coversButton(r: int): bool {
+        const middle = middleOf(r);
+        const covers = (x, y, size) => Math.hypot(Math.max(0, button.x - x), Math.max(0, button.y - y)) < size + 8;
+        if (covers(middle.x, middle.y, outlineRadius(r)))
+            return true;
+        return electrodes.some(electrode => covers(middle.x + electrode.place.x * r, middle.y - electrode.place.y * r, electrodeSize(r) / 2));
     }
 
     // To the closest electrode in this direction, at most 45 degrees to the side
@@ -105,8 +120,8 @@ Item {
     Keys.onDownPressed: move(0, -1)
 
     HeadOutline {
-        x: map.middleX - radius
-        y: map.middleY - radius
+        x: map.middle.x - radius
+        y: map.middle.y - radius
         width: 2 * map.outlineRadius(map.radius)
         innerRadius: 0.8 * map.radius
         visible: map.fits
@@ -122,8 +137,8 @@ Item {
             required property var modelData
 
             // Whole pixels keep the letters sharp
-            x: Math.round(map.middleX + modelData.place.x * map.radius - radius)
-            y: Math.round(map.middleY - modelData.place.y * map.radius - radius)
+            x: Math.round(map.middle.x + modelData.place.x * map.radius - radius)
+            y: Math.round(map.middle.y - modelData.place.y * map.radius - radius)
             width: map.electrodeSize(map.radius)
             text: modelData.name
             // Undefined only while the source changes

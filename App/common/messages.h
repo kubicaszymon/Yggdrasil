@@ -27,8 +27,11 @@ constexpr std::chrono::seconds kSilenceLimit(5);
 //   "alive", "closing"
 // - from the core: "shut down", "refused" (with "reason")
 // - from a second Yggdrasil: "show", the first one answers "shown"
-// - from an agent: "devices" (what it has and what can be set), "alive"
-// - to an agent: "alive"
+// - from an agent: "devices" (what it has, what it does and what can be set, to
+//   everybody after every change), "refused" (an answer to "start", with
+//   "device" and "reason"), "alive"
+// - to an agent: "start" (with "device" and "values"), "stop" (with "device"),
+//   "alive"
 // Only the search for agents uses UDP, one JSON in a packet: "who is there"
 // (with "version") and the answer "here" (with "version", "name" and "agent",
 // an id that never changes).

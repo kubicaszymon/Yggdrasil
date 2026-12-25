@@ -40,6 +40,8 @@ qt_add_qml_module(acquisition
             qml/SourceBar.qml
             qml/SourceDetails.qml
             qml/SourceRow.qml
+            qml/SourceSummary.qml
+            qml/StartStop.qml
             qml/ViewSwitch.qml
         RESOURCES
             assets/acquisition.ico
