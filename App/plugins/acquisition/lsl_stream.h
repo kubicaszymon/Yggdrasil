@@ -21,6 +21,7 @@ class LslStream : public QObject {
   LslStream(const LslAnswer& stream, const QHostAddress& address,
             QObject* parent);
 
+  QString uid() const { return uid_; }
   Source* source() const { return source_; }
 
  signals:

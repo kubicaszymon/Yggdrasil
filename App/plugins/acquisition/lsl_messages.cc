@@ -24,15 +24,22 @@ std::optional<LslAnswer> ReadLslAnswer(const QByteArray& packet) {
   if (!packet.startsWith(start)) return {};
   // The rest is XML. A wrong letter must not hide the whole stream, so it is
   // changed to text first.
-  QXmlStreamReader xml(QString::fromUtf8(packet.mid(start.size())));
+  const QString description = QString::fromUtf8(packet.mid(start.size()));
+  QXmlStreamReader xml(description);
   QHash<QString, QString> fields;
   xml.readNextStartElement();
   while (xml.readNextStartElement()) {
     const QString name = xml.name().toString();
     fields[name] = xml.readElementText(QXmlStreamReader::SkipChildElements);
   }
-  const LslAnswer answer{fields["uid"], fields["name"], fields["type"],
-                         fields["v4service_port"].toUShort()};
+  const LslAnswer answer{fields["uid"],
+                         fields["name"],
+                         fields["type"],
+                         fields["source_id"],
+                         fields["nominal_srate"].toDouble(),
+                         fields["channel_count"].toInt(),
+                         fields["v4service_port"].toUShort(),
+                         description};
   if (xml.hasError() || answer.uid.isEmpty() || answer.port == 0) return {};
   return answer;
 }

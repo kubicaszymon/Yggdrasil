@@ -63,7 +63,7 @@ void SourceFinder::OnAgentFound(const QString& id, const QHostAddress& address,
   if (!known) {
     agent = new AgentConnection(this);
     agents_.insert(id, agent);
-    connect(agent, &AgentConnection::added, &devices_, &SourceList::Add);
+    connect(agent, &AgentConnection::added, this, &SourceFinder::AddDevice);
     connect(agent, &AgentConnection::removed, &devices_, &SourceList::Remove);
     connect(agent, &AgentConnection::closed, this, [this, id, agent] {
       agents_.remove(id);
@@ -78,20 +78,48 @@ void SourceFinder::OnAgentFound(const QString& id, const QHostAddress& address,
 
 void SourceFinder::OnStreamFound(const LslAnswer& answer,
                                  const QHostAddress& address) {
+  if (IsDeviceStream(answer.source_id)) return;
   LslStream* stream = lsl_streams_.value(answer.uid);
   const bool known = stream != nullptr;
   if (!known) {
     stream = new LslStream(answer, address, this);
     lsl_streams_.insert(answer.uid, stream);
-    connect(stream, &LslStream::closed, this, [this, uid = answer.uid, stream] {
-      streams_.Remove(stream->source());
-      lsl_streams_.remove(uid);
-      addresses_.remove(stream);
-      stream->deleteLater();
-    });
+    connect(stream, &LslStream::closed, this,
+            [this, stream] { RemoveStream(stream); });
   }
   AddAddress(stream, address);
   if (!known) streams_.Add(stream->source());
+}
+
+void SourceFinder::AddDevice(Source* device) {
+  connect(device, &Source::changed, this, &SourceFinder::RemoveDeviceStreams);
+  devices_.Add(device);
+  RemoveDeviceStreams();
+}
+
+bool SourceFinder::IsDeviceStream(const QString& source_id) const {
+  // Some streams have no id, and a device that does not stream has none too.
+  if (source_id.isEmpty()) return false;
+  for (const Source* device : devices_.sources()) {
+    if (device->source_id() == source_id) return true;
+  }
+  return false;
+}
+
+void SourceFinder::RemoveDeviceStreams() {
+  // values() makes a copy, so the hash can change here.
+  for (LslStream* stream : lsl_streams_.values()) {
+    if (IsDeviceStream(stream->source()->source_id())) RemoveStream(stream);
+  }
+}
+
+void SourceFinder::RemoveStream(LslStream* stream) {
+  // It is deleted a moment later and must not call this again.
+  stream->disconnect(this);
+  streams_.Remove(stream->source());
+  lsl_streams_.remove(stream->uid());
+  addresses_.remove(stream);
+  stream->deleteLater();
 }
 
 void SourceFinder::OnSearchingChanged() {

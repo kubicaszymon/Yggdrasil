@@ -1,14 +1,13 @@
 #include "tools/test_device/device.h"
 
+#include <QCoreApplication>
 #include <QJsonArray>
 #include <QJsonValue>
-#include <chrono>
+
+#include "tools/test_device/signal_sender.h"
 
 namespace yggdrasil {
 namespace {
-
-// A real amplifier needs a moment too.
-constexpr std::chrono::seconds kStartTime(1);
 
 QJsonArray Rates() { return {500, 1000, 2000, 4000, 8000, 16000}; }
 
@@ -21,11 +20,27 @@ QStringList Electrodes() {
 
 }  // namespace
 
-Device::Device(const QString& name, QObject* parent)
-    : QObject(parent), name_(name), channels_(Electrodes()) {
-  start_timer_.setSingleShot(true);
-  connect(&start_timer_, &QTimer::timeout, this,
+Device::Device(const QString& name, const QString& source_id, QObject* parent)
+    : QObject(parent),
+      name_(name),
+      source_id_(source_id),
+      channels_(Electrodes()) {
+  // The messages of LSL go to the console of CLion.
+  sender_.setProcessChannelMode(QProcess::ForwardedErrorChannel);
+  // It writes one line, when its stream is there.
+  connect(&sender_, &QProcess::readyRead, this,
           [this] { SetState("streaming"); });
+  connect(&sender_, &QProcess::stateChanged, this,
+          [this](QProcess::ProcessState state) {
+            if (state == QProcess::NotRunning) SetState("ready");
+          });
+}
+
+Device::~Device() {
+  // The process ends with this object and must not call it any more.
+  sender_.disconnect(this);
+  sender_.kill();
+  sender_.waitForFinished();
 }
 
 QStringList Device::all_channels() const {
@@ -45,12 +60,16 @@ QJsonObject Device::Describe() const {
       {"labelscheme", "10-20"},
       {"options", QJsonArray::fromStringList(all_channels())},
       {"value", QJsonArray::fromStringList(channels_)}};
-  return {{"id", kId},
-          {"name", name_},
-          {"type", "EEG"},
-          {"kind", "EEG amplifier"},
-          {"state", state_},
-          {"settings", QJsonArray{rate_setting, channels_setting}}};
+  QJsonObject description = {
+      {"id", kId},
+      {"name", name_},
+      {"type", "EEG"},
+      {"kind", "EEG amplifier"},
+      {"state", state_},
+      {"settings", QJsonArray{rate_setting, channels_setting}}};
+  // Acquisition finds the stream by it.
+  if (state_ == "streaming") description["source_id"] = source_id_;
+  return description;
 }
 
 QString Device::Start(const QJsonObject& values) {
@@ -65,15 +84,18 @@ QString Device::Start(const QJsonObject& values) {
 
   rate_ = values["rate"].toInt();
   channels_ = channels;
-  start_timer_.start(kStartTime);
   SetState("starting");
+  // SendSignal() reads them in the same order.
+  sender_.start(
+      QCoreApplication::applicationFilePath(),
+      QStringList{kSendSignal, name_, source_id_, QString::number(rate_)} +
+          channels_);
   return "";
 }
 
 void Device::Stop() {
-  if (state_ == "ready") return;
-  start_timer_.stop();
-  SetState("ready");
+  // The device is ready when the process has really ended.
+  sender_.kill();
 }
 
 void Device::SetState(const QString& state) {

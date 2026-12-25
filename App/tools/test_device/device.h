@@ -3,14 +3,15 @@
 
 #include <QJsonObject>
 #include <QObject>
+#include <QProcess>
 #include <QString>
 #include <QStringList>
-#include <QTimer>
 #include <QtQmlIntegration>
 
 namespace yggdrasil {
 
-// The amplifier. It can be started and stopped, but it sends no signal yet.
+// The amplifier. Its signal comes from a second copy of this program, like on
+// the Pi, where the agent starts another program too.
 class Device : public QObject {
   Q_OBJECT
   QML_ELEMENT
@@ -27,7 +28,8 @@ class Device : public QObject {
  public:
   static constexpr char kId[] = "eeg";
 
-  Device(const QString& name, QObject* parent);
+  Device(const QString& name, const QString& source_id, QObject* parent);
+  ~Device() override;
 
   QString name() const { return name_; }
   QString state() const { return state_; }
@@ -49,10 +51,12 @@ class Device : public QObject {
   void SetState(const QString& state);
 
   const QString name_;
+  // The name of its LSL stream
+  const QString source_id_;
   QString state_ = "ready";
   int rate_ = 1000;
   QStringList channels_;
-  QTimer start_timer_;
+  QProcess sender_;
 };
 
 }  // namespace yggdrasil

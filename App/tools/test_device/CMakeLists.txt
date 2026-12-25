@@ -5,6 +5,8 @@ qt_add_executable(test_device
         device.h
         device.cc
         main.cc
+        signal_sender.h
+        signal_sender.cc
 )
 
 set_target_properties(test_device PROPERTIES
@@ -21,6 +23,7 @@ qt_add_qml_module(test_device
 target_link_libraries(test_device PRIVATE
         common
         ui
+        LSL::lsl
         Qt6::Quick
 )
 

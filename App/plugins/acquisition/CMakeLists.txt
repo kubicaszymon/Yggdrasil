@@ -19,6 +19,8 @@ qt_add_executable(acquisition
         source_finder.cc
         source_list.h
         source_list.cc
+        stream_receiver.h
+        stream_receiver.cc
         window_layout.h
         window_layout.cc
 )

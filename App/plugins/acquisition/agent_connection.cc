@@ -65,7 +65,8 @@ void AgentConnection::UpdateSources(const QJsonArray& devices) {
     // Inside one computer both sides have the same address.
     const bool here = socket_.peerAddress() == socket_.localAddress();
     auto* source = new Source(
-        device, here ? "this computer" : socket_.peerAddress().toString(),
+        device,
+        here ? QHostAddress(QHostAddress::LocalHost) : socket_.peerAddress(),
         this);
     connect(source, &Source::startRequested, this,
             [this, id](const QJsonObject& values) {

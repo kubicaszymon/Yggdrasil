@@ -29,7 +29,7 @@ Agent::Agent(QObject* parent) : QObject(parent) {
   const QString suffix = number == 1 ? "" : QString(" %1").arg(number);
   id_ = "test-" + QSysInfo::machineHostName() + "-" + QString::number(number);
   name_ = "Test device" + suffix;
-  device_ = new Device("Perun32 test" + suffix, this);
+  device_ = new Device("Perun32 test" + suffix, id_ + "-" + Device::kId, this);
   connect(device_, &Device::changed, this, [this] {
     for (QTcpSocket* client : clients_) SendDevices(client);
   });

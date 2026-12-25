@@ -2,12 +2,14 @@ import QtQuick
 import QtQuick.Layouts
 import Yggdrasil.Ui
 
-// Start and Stop of a device, Stop asks first
+// Start and Stop of a device, Stop asks first. Connect and Disconnect of a
+// source that streams without a Start here.
 RowLayout {
     id: buttons
 
     // Null when the device disappears
     required property Source source
+    readonly property bool hasAgent: source?.hasAgent ?? false
     readonly property bool working: source?.working ?? false
     // Shows the question "Stop ...?" instead of Stop
     property bool asking: false
@@ -36,7 +38,7 @@ RowLayout {
     }
 
     TextButton {
-        visible: (buttons.source?.hasAgent ?? false) && !buttons.working
+        visible: buttons.hasAgent && !buttons.working
         enabled: buttons.source?.canStart ?? false
         highlighted: true
         text: "Start"
@@ -46,10 +48,21 @@ RowLayout {
     TextButton {
         id: stopButton
 
-        visible: buttons.working && !buttons.asking
+        visible: buttons.hasAgent && buttons.working && !buttons.asking
         enabled: buttons.source?.canStop ?? false
         text: "Stop"
         onClicked: buttons.asking = true
+    }
+
+    TextButton {
+        readonly property bool connected: buttons.source?.connected ?? false
+
+        visible: (buttons.source?.canConnect ?? false) && !buttons.asking
+        highlighted: !connected
+        text: connected ? "Disconnect" : "Connect"
+        onClicked: buttons.source.connected = !connected
+        // With this the second click of a double click does nothing
+        onDoubleClicked: {}
     }
 
     // Buttons of the question

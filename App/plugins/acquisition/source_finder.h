@@ -70,6 +70,12 @@ class SourceFinder : public QObject {
   void OnAgentFound(const QString& id, const QHostAddress& address,
                     quint16 port);
   void OnStreamFound(const LslAnswer& answer, const QHostAddress& address);
+  void AddDevice(Source* device);
+  // The stream of a device does not stand on the second list.
+  bool IsDeviceStream(const QString& source_id) const;
+  // The search can find a stream before its device says that it streams.
+  void RemoveDeviceStreams();
+  void RemoveStream(LslStream* stream);
   void OnSearchingChanged();
   void AddAddress(const QObject* program, const QHostAddress& address);
   // Called after every answer and every change of the lists.

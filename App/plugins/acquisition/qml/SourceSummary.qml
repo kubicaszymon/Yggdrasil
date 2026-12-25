@@ -1,25 +1,43 @@
 import QtQuick
 import Yggdrasil.Ui
 
-// What a device does after Start, and with what settings
+// What a source does when its settings cannot be changed, and what they are
 Column {
     id: summary
 
-    // Null when no device works
+    // Null when the settings can be changed
     required property Source source
+    // An LSL stream has no settings, only the rate and the channels
+    readonly property bool hasAgent: source?.hasAgent ?? true
 
     topPadding: 19
     spacing: 17
 
     ValueRow {
         width: parent.width
-        name: summary.source?.stateName ?? ""
+        name: value === "" ? summary.source?.stateName ?? "" : "Streaming for"
+        value: summary.source?.streamingTime ?? ""
     }
 
     Rectangle {
         width: parent.width
         height: 1
         color: Theme.divider
+    }
+
+    ValueRow {
+        width: parent.width
+        visible: !summary.hasAgent
+        name: "Sampling rate"
+        value: summary.source?.rate ?? ""
+    }
+
+    ValueRow {
+        width: parent.width
+        visible: !summary.hasAgent
+        name: "Channels"
+        value: summary.source?.channelCount ?? ""
+        details: summary.source?.channelNames ?? []
     }
 
     Repeater {

@@ -2,17 +2,18 @@
 
 #include <QJsonDocument>
 #include <QJsonObject>
-#include <QList>
 #include <QNetworkDatagram>
 #include <QNetworkInterface>
 #include <optional>
-#include <utility>
 
 #include "common/messages.h"
 
 namespace yggdrasil {
 
 namespace {
+
+// Enough for the devices to answer and say which streams are theirs.
+constexpr std::chrono::milliseconds kStreamDelay(500);
 
 // Addresses that reach every computer in the same network.
 QList<QHostAddress> CommonAddresses() {
@@ -54,25 +55,33 @@ void NetworkSearch::Start(const QStringList& addresses) {
 
 void NetworkSearch::Ask() {
   --questions_left_;
-  const QByteArray agent_question =
+  const QByteArray question =
       QJsonDocument(
           QJsonObject{{"type", "who is there"}, {"version", kAgentVersion}})
           .toJson(QJsonDocument::Compact);
-  const QByteArray lsl_question = MakeLslQuestion(socket_.localPort());
-
-  // This computer is first, it can be reached also without any network.
-  QList<QHostAddress> computers = {QHostAddress(QHostAddress::LocalHost)};
-  for (const QString& address : std::as_const(addresses_)) {
-    computers.append(QHostAddress(address));
+  for (const QHostAddress& address : Computers() + CommonAddresses()) {
+    Send(question, address, kFirstAgentPort, kLastAgentPort);
   }
-  for (const QHostAddress& computer : std::as_const(computers)) {
-    Send(agent_question, computer, kFirstAgentPort, kLastAgentPort);
-    Send(lsl_question, computer, kFirstLslPort, kLastLslPort);
+  QTimer::singleShot(kStreamDelay, this, &NetworkSearch::AskStreams);
+}
+
+void NetworkSearch::AskStreams() {
+  const QByteArray question = MakeLslQuestion(socket_.localPort());
+  for (const QHostAddress& computer : Computers()) {
+    Send(question, computer, kFirstLslPort, kLastLslPort);
   }
   for (const QHostAddress& everybody : CommonAddresses()) {
-    Send(agent_question, everybody, kFirstAgentPort, kLastAgentPort);
-    Send(lsl_question, everybody, kLslPort, kLslPort);
+    Send(question, everybody, kLslPort, kLslPort);
   }
+}
+
+QList<QHostAddress> NetworkSearch::Computers() const {
+  // This computer is first, it can be reached also without any network.
+  QList<QHostAddress> computers = {QHostAddress(QHostAddress::LocalHost)};
+  for (const QString& address : addresses_) {
+    computers.append(QHostAddress(address));
+  }
+  return computers;
 }
 
 void NetworkSearch::Send(const QByteArray& question,

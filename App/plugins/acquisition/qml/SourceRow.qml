@@ -15,16 +15,14 @@ ListRow {
     contentItem: RowLayout {
         spacing: 12
 
-        // Full when the device sends its data
+        // Full when the data comes to this computer
         Rectangle {
-            readonly property bool full: row.source.state === "streaming"
-
             implicitWidth: 12
             implicitHeight: 12
             radius: 6
-            color: full ? Theme.tree : "transparent"
+            color: row.source.receiving ? Theme.tree : "transparent"
             border.width: 2
-            border.color: full ? Theme.tree : Theme.border
+            border.color: row.source.receiving ? Theme.tree : Theme.border
         }
 
         Column {

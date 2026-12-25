@@ -1,6 +1,5 @@
 #include "plugins/acquisition/lsl_stream.h"
 
-#include <QJsonObject>
 #include <QNetworkDatagram>
 #include <QNetworkInterface>
 #include <optional>
@@ -13,18 +12,13 @@ LslStream::LslStream(const LslAnswer& stream, const QHostAddress& address,
                      QObject* parent)
     : QObject(parent), uid_(stream.uid) {
   const bool here = QNetworkInterface::allAddresses().contains(address);
-  // A stream is described in the same way as a device of an agent.
-  source_ = new Source(QJsonObject{{"name", stream.name},
-                                   {"type", stream.type},
-                                   {"kind", "LSL stream"},
-                                   {"state", "ready"}},
-                       here ? "this computer" : address.toString(), this);
-
-  connect(&socket_, &QUdpSocket::readyRead, this, &LslStream::ReadAnswers);
-  socket_.bind(QHostAddress::AnyIPv4);
   // This address works also when the network is switched off.
   const QHostAddress target =
       here ? QHostAddress(QHostAddress::LocalHost) : address;
+  source_ = new Source(stream, target, this);
+
+  connect(&socket_, &QUdpSocket::readyRead, this, &LslStream::ReadAnswers);
+  socket_.bind(QHostAddress::AnyIPv4);
   connect(&alive_timer_, &QTimer::timeout, this,
           [this, target, port = stream.port] {
             socket_.writeDatagram(MakeLslQuestion(socket_.localPort()), target,

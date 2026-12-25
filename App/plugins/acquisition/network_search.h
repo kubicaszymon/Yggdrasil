@@ -3,6 +3,7 @@
 
 #include <QByteArray>
 #include <QHostAddress>
+#include <QList>
 #include <QObject>
 #include <QString>
 #include <QStringList>
@@ -42,6 +43,9 @@ class NetworkSearch : public QObject {
 
  private:
   void Ask();
+  void AskStreams();
+  // The computers that are asked one by one
+  QList<QHostAddress> Computers() const;
   void Send(const QByteArray& question, const QHostAddress& address,
             quint16 first_port, quint16 last_port);
   void ReadAnswers();
