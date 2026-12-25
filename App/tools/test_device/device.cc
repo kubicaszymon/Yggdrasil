@@ -20,11 +20,9 @@ QJsonObject DescribeDevice(const QString& name) {
       {"kind", "one"},
       {"options", QJsonArray{500, 1000, 2000, 4000, 8000, 16000}},
       {"value", 1000}};
-  const QJsonObject channels_setting = {{"id", "channels"},
-                                        {"name", "Channels"},
-                                        {"kind", "many"},
-                                        {"options", channels},
-                                        {"value", electrodes}};
+  const QJsonObject channels_setting = {
+      {"id", "channels"},       {"name", "Channels"},  {"kind", "many"},
+      {"labelscheme", "10-20"}, {"options", channels}, {"value", electrodes}};
   return {{"id", "eeg"},
           {"name", name},
           {"type", "EEG"},

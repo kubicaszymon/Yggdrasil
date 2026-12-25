@@ -1,6 +1,8 @@
 qt_add_executable(acquisition
         agent_connection.h
         agent_connection.cc
+        electrode_places.h
+        electrode_places.cc
         lsl_messages.h
         lsl_messages.cc
         lsl_stream.h
@@ -25,6 +27,9 @@ qt_add_qml_module(acquisition
         DEPENDENCIES TARGET ui
         QML_FILES
             qml/AddressPage.qml
+            qml/Electrode.qml
+            qml/HeadMap.qml
+            qml/HeadOutline.qml
             qml/ListRow.qml
             qml/Main.qml
             qml/OptionButton.qml
@@ -35,12 +40,15 @@ qt_add_qml_module(acquisition
             qml/SourceBar.qml
             qml/SourceDetails.qml
             qml/SourceRow.qml
+            qml/ViewSwitch.qml
         RESOURCES
             assets/acquisition.ico
             assets/icons/add.svg
             assets/icons/back.svg
+            assets/icons/head.svg
             assets/icons/refresh.svg
             assets/icons/remove.svg
+            assets/icons/tiles.svg
 )
 
 # icon of the .exe file

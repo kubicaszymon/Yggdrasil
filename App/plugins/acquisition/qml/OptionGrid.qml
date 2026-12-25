@@ -75,7 +75,8 @@ Rectangle {
             height: 32
             text: modelData
             tile: grid.tiles
-            chosen: grid.chosen[index]
+            // Undefined only while the options change
+            chosen: grid.chosen[index] ?? false
             focusPolicy: index === grid.current ? Qt.StrongFocus : Qt.ClickFocus
             onClicked: grid.clicked(index)
             onActiveFocusChanged: {

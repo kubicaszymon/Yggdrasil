@@ -9,6 +9,12 @@ AbstractButton {
     required property bool chosen
     // A tile has its own border, otherwise it is a part of a bar
     required property bool tile
+    property real radius: tile ? 4 : 3
+    readonly property color textColor: {
+        if (chosen)
+            return Theme.background;
+        return hovered ? Theme.text : Theme.softText;
+    }
 
     horizontalPadding: 2
     font.pixelSize: tile ? 15 : 17
@@ -22,22 +28,20 @@ AbstractButton {
         font: option.font
         maximumLineCount: 1
         elide: Text.ElideRight
-        color: {
-            if (option.chosen)
-                return Theme.background;
-            return option.hovered ? Theme.text : Theme.softText;
-        }
+        color: option.textColor
         horizontalAlignment: Text.AlignHCenter
         verticalAlignment: Text.AlignVCenter
     }
 
     background: Rectangle {
-        radius: option.tile ? 4 : 3
+        radius: option.radius
         color: {
             // A click on the chosen part of a bar changes nothing
             if (option.chosen)
                 return option.tile && option.hovered ? Theme.treeHover : Theme.tree;
-            return option.hovered ? Theme.hover : "transparent";
+            if (option.hovered)
+                return Theme.hover;
+            return option.tile ? Theme.background : "transparent";
         }
         border.width: option.tile ? 1 : 0
         border.color: option.chosen ? color : Theme.border

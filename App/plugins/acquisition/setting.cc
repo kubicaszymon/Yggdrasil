@@ -3,6 +3,9 @@
 #include <QJsonArray>
 #include <QJsonValue>
 #include <QVariant>
+#include <optional>
+
+#include "plugins/acquisition/electrode_places.h"
 
 namespace yggdrasil {
 
@@ -13,9 +16,15 @@ Setting::Setting(const QJsonObject& description, QObject* parent)
       many_(description["kind"].toString() == "many") {
   const QJsonValue value = description["value"];
   const QJsonArray chosen = many_ ? value.toArray() : QJsonArray{value};
+  // Only the device knows if its names follow the 10-20 system.
+  const bool standard_names = description["labelscheme"].toString() == "10-20";
   for (const QJsonValue& option : description["options"].toArray()) {
     // An option is a text or a number.
-    options_.append(option.toVariant().toString());
+    const QString name = option.toVariant().toString();
+    const std::optional<QPointF> place =
+        standard_names ? PlaceOfElectrode(name) : std::nullopt;
+    options_.append(name);
+    places_.append(place ? QVariant(*place) : QVariant());
     chosen_.append(chosen.contains(option));
   }
 }

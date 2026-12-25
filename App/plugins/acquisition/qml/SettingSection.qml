@@ -2,11 +2,21 @@ import QtQuick
 import QtQuick.Layouts
 import Yggdrasil.Ui
 
-// Name of a setting and under it all its options
+// Name of a setting and under it its options
 Column {
     id: section
 
     required property Setting setting
+    // The column next to the head is narrow
+    required property bool narrow
+    // Electrodes on the head are not repeated here
+    required property bool onHead
+
+    // Numbers of the options under the name
+    readonly property var shown: {
+        const places = onHead ? setting.places : [];
+        return setting.options.map((name, option) => option).filter(option => !places[option]);
+    }
 
     component SmallButton: TextButton {
         implicitWidth: implicitContentWidth + leftPadding + rightPadding
@@ -15,50 +25,64 @@ Column {
         font.pixelSize: 15
     }
 
-    spacing: setting.many ? 8 : 6
+    spacing: {
+        if (!setting.many)
+            return 6;
+        return narrow ? 14 : 8;
+    }
 
-    RowLayout {
+    // In the narrow column the buttons are under the name
+    GridLayout {
         width: parent.width
-        height: section.setting.many ? 30 : 24
-        spacing: 0
+        columns: section.narrow ? 2 : 3
+        columnSpacing: 8
+        rowSpacing: 6
+        uniformCellWidths: section.narrow
 
-        Text {
-            Layout.fillWidth: true
-            Layout.maximumWidth: Math.ceil(implicitWidth)
-            text: section.setting.name
-            textFormat: Text.PlainText
-            maximumLineCount: 1
-            elide: Text.ElideRight
-            color: Theme.text
-        }
+        RowLayout {
+            Layout.columnSpan: section.narrow ? 2 : 1
+            Layout.preferredHeight: section.setting.many && !section.narrow ? 30 : 24
+            spacing: 0
 
-        Text {
-            visible: section.setting.unit !== ""
-            text: ", " + section.setting.unit
-            textFormat: Text.PlainText
-            color: Theme.softText
-        }
+            Text {
+                Layout.fillWidth: true
+                Layout.maximumWidth: Math.ceil(implicitWidth)
+                text: section.setting.name
+                textFormat: Text.PlainText
+                maximumLineCount: 1
+                elide: Text.ElideRight
+                color: Theme.text
+            }
 
-        Text {
-            Layout.leftMargin: 6
-            visible: section.setting.many
-            text: section.setting.chosenCount + " of " + section.setting.options.length
-            color: Theme.softText
-        }
+            Text {
+                visible: section.setting.unit !== ""
+                text: ", " + section.setting.unit
+                textFormat: Text.PlainText
+                color: Theme.softText
+            }
 
-        // Moves the buttons to the right
-        Item {
-            Layout.fillWidth: true
+            Text {
+                Layout.leftMargin: 6
+                visible: section.setting.many
+                text: section.setting.chosenCount + " of " + section.setting.options.length
+                color: Theme.softText
+            }
+
+            // Moves the buttons to the right
+            Item {
+                Layout.fillWidth: true
+            }
         }
 
         SmallButton {
+            Layout.fillWidth: section.narrow
             visible: section.setting.many
             text: "All"
             onClicked: section.setting.setAll(true)
         }
 
         SmallButton {
-            Layout.leftMargin: 8
+            Layout.fillWidth: section.narrow
             visible: section.setting.many
             text: "None"
             onClicked: section.setting.setAll(false)
@@ -67,9 +91,10 @@ Column {
 
     OptionGrid {
         width: parent.width
+        visible: section.shown.length > 0
         tiles: section.setting.many
-        options: section.setting.options
-        chosen: section.setting.chosen
-        onClicked: option => section.setting.click(option)
+        options: section.shown.map(option => section.setting.options[option])
+        chosen: section.shown.map(option => section.setting.chosen[option])
+        onClicked: index => section.setting.click(section.shown[index])
     }
 }

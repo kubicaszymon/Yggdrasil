@@ -6,6 +6,7 @@
 #include <QObject>
 #include <QString>
 #include <QStringList>
+#include <QVariantList>
 #include <QtQmlIntegration>
 
 namespace yggdrasil {
@@ -22,6 +23,8 @@ class Setting : public QObject {
   // True when any number of options can be chosen, false when only one
   Q_PROPERTY(bool many READ many CONSTANT)
   Q_PROPERTY(QStringList options READ options CONSTANT)
+  // Where every option is on the head (QPointF), empty when it is not there
+  Q_PROPERTY(QVariantList places READ places CONSTANT)
   // One value for every option
   Q_PROPERTY(QList<bool> chosen READ chosen NOTIFY chosenChanged)
   Q_PROPERTY(int chosenCount READ chosen_count NOTIFY chosenChanged)
@@ -34,6 +37,7 @@ class Setting : public QObject {
   QString unit() const { return unit_; }
   bool many() const { return many_; }
   QStringList options() const { return options_; }
+  QVariantList places() const { return places_; }
   QList<bool> chosen() const { return chosen_; }
   int chosen_count() const { return static_cast<int>(chosen_.count(true)); }
 
@@ -49,6 +53,7 @@ class Setting : public QObject {
   const QString unit_;
   const bool many_;
   QStringList options_;
+  QVariantList places_;
   QList<bool> chosen_;
 };
 
