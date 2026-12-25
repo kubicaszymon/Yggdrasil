@@ -10,6 +10,8 @@ Item {
 
     // Null when the source disappears
     property Source source: null
+    // True when the settings have their own window
+    required property bool ownWindow
     readonly property bool working: source?.working ?? false
     readonly property bool refused: (source?.refusal ?? "") !== ""
     // The first setting with electrodes, null when there is none
@@ -25,13 +27,16 @@ Item {
     property bool headWanted: true
     readonly property bool headShown: headWanted && headMap.fits && !working
 
+    // The user wants the settings in the other window
+    signal moveClicked
+
     onSourceChanged: form.contentY = 0
     onWorkingChanged: form.contentY = 0
 
     Column {
         x: 24
         y: 15
-        width: (views.visible ? views.x - 16 : parent.width - 24) - x
+        width: (views.visible ? views.x : windowButton.x) - 16 - x
         spacing: 6
 
         Text {
@@ -64,11 +69,25 @@ Item {
         id: views
 
         anchors.right: parent.right
-        anchors.rightMargin: 24
+        anchors.rightMargin: 64
         y: 24
         visible: headMap.fits && !details.working
         head: details.headWanted
         onClicked: head => details.headWanted = head
+    }
+
+    SmallIconButton {
+        id: windowButton
+
+        anchors.right: parent.right
+        anchors.rightMargin: 18
+        y: 22
+        padding: 0
+        icon.width: 24
+        icon.height: 24
+        icon.source: details.ownWindow ? "../assets/icons/put_back.svg" : "../assets/icons/take_out.svg"
+        text: details.ownWindow ? "Put the settings back" : "Open in its own window"
+        onClicked: details.moveClicked()
     }
 
     ScrollColumn {
@@ -118,6 +137,7 @@ Item {
         height: parent.height - y - 8
         visible: details.headShown
         setting: details.electrodes
+        icons: Qt.point(views.x - x, views.y + views.height - y)
         button: Qt.point(buttons.x - x, buttons.y - y)
     }
 

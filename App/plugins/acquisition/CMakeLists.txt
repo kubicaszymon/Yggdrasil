@@ -12,12 +12,15 @@ qt_add_executable(acquisition
         network_search.cc
         setting.h
         setting.cc
+        settings_file.h
         source.h
         source.cc
         source_finder.h
         source_finder.cc
         source_list.h
         source_list.cc
+        window_layout.h
+        window_layout.cc
 )
 
 set_target_properties(acquisition PROPERTIES WIN32_EXECUTABLE TRUE)
@@ -48,8 +51,10 @@ qt_add_qml_module(acquisition
             assets/icons/add.svg
             assets/icons/back.svg
             assets/icons/head.svg
+            assets/icons/put_back.svg
             assets/icons/refresh.svg
             assets/icons/remove.svg
+            assets/icons/take_out.svg
             assets/icons/tiles.svg
 )
 

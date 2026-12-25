@@ -4,7 +4,6 @@
 #include <QHash>
 #include <QHostAddress>
 #include <QObject>
-#include <QSettings>
 #include <QString>
 #include <QStringList>
 #include <QtQmlIntegration>
@@ -14,6 +13,7 @@
 #include "plugins/acquisition/lsl_messages.h"
 #include "plugins/acquisition/lsl_stream.h"
 #include "plugins/acquisition/network_search.h"
+#include "plugins/acquisition/settings_file.h"
 #include "plugins/acquisition/source.h"
 #include "plugins/acquisition/source_list.h"
 
@@ -79,9 +79,7 @@ class SourceFinder : public QObject {
   Source* FindWanted(const SourceList& list) const;
   void SaveAddresses(const QStringList& addresses);
 
-  // The file %APPDATA%\Yggdrasil\acquisition.ini
-  QSettings file_{QSettings::IniFormat, QSettings::UserScope, "Yggdrasil",
-                  "acquisition"};
+  SettingsFile file_;
   NetworkSearch search_;
   // The address from connectTo(), until something from it is on a list
   QString wanted_;

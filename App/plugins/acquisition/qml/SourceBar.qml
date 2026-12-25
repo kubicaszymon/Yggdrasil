@@ -11,7 +11,11 @@ Item {
     required property SourceFinder sources
     property Source chosen: null
     property bool addingAddress: false
+    // True in a window without the right side, the list says itself that it is empty
+    required property bool alone
     readonly property bool empty: devices.count + streams.count === 0
+    readonly property bool nothingFound: empty && !sources.searching
+    readonly property string advice: "Check that the device is on and in the same network as this computer."
 
     signal sourceClicked(source: Source)
 
@@ -99,6 +103,30 @@ Item {
 
                 model: bar.sources.streams
                 delegate: sourceRow
+            }
+
+            Column {
+                x: 16
+                width: rows.width - 40
+                topPadding: 14
+                spacing: 8
+                visible: bar.alone && bar.nothingFound
+
+                Text {
+                    text: "No devices found"
+                    color: Theme.text
+                    font.pixelSize: 18
+                    font.bold: true
+                }
+
+                Text {
+                    width: parent.width
+                    text: bar.advice
+                    wrapMode: Text.Wrap
+                    lineHeight: 1.35
+                    color: Theme.softText
+                    font.pixelSize: 15
+                }
             }
         }
     }

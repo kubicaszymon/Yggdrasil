@@ -8,7 +8,9 @@ Item {
 
     // Null when the source has no electrodes
     required property Setting setting
-    // Top left corner of the button at the bottom right, the head goes around it
+    // Bottom left corner of the icons at the top right and top left corner of the
+    // button at the bottom right, the head goes around them
+    required property point icons
     required property point button
 
     // Only the options that have a place
@@ -48,7 +50,7 @@ Item {
         const biggest = Math.max(210, 42 / nearest);
         for (let r = Math.floor(Math.min(width, biggest)); electrodeSize(r) >= 24; --r) {
             const high = space(r, reachUp, 15) + space(r, reachDown, 2);
-            if (2 * space(r, reachSide, 9) <= width && high <= height && !coversButton(r))
+            if (2 * space(r, reachSide, 9) <= width && high <= height && !coversCorner(r))
                 return r;
         }
         return 0;
@@ -84,10 +86,15 @@ Item {
         return Qt.point(Math.round(width / 2), Math.round(y));
     }
 
-    // True when the outline or an electrode is less than 8 pixels from the button
-    function coversButton(r: int): bool {
+    // True when the outline or an electrode is less than 8 pixels from the icons
+    // or from the button
+    function coversCorner(r: int): bool {
         const middle = middleOf(r);
-        const covers = (x, y, size) => Math.hypot(Math.max(0, button.x - x), Math.max(0, button.y - y)) < size + 8;
+        const covers = (x, y, size) => {
+            const toIcons = Math.hypot(Math.max(0, icons.x - x), Math.max(0, y - icons.y));
+            const toButton = Math.hypot(Math.max(0, button.x - x), Math.max(0, button.y - y));
+            return Math.min(toIcons, toButton) < size + 8;
+        };
         if (covers(middle.x, middle.y, outlineRadius(r)))
             return true;
         return electrodes.some(electrode => covers(middle.x + electrode.place.x * r, middle.y - electrode.place.y * r, electrodeSize(r) / 2));
@@ -143,7 +150,7 @@ Item {
             text: modelData.name
             // Undefined only while the source changes
             chosen: map.chosen[modelData.option] ?? false
-            focusPolicy: index === map.current ? Qt.StrongFocus : Qt.ClickFocus
+            focusPolicy: activeFocus || index === map.current ? Qt.StrongFocus : Qt.ClickFocus
             onClicked: map.setting.click(modelData.option)
             onActiveFocusChanged: {
                 if (activeFocus)
