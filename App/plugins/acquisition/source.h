@@ -2,9 +2,12 @@
 #define YGGDRASIL_PLUGINS_ACQUISITION_SOURCE_H_
 
 #include <QJsonObject>
+#include <QList>
 #include <QObject>
 #include <QString>
 #include <QtQmlIntegration>
+
+#include "plugins/acquisition/setting.h"
 
 namespace yggdrasil {
 
@@ -21,6 +24,8 @@ class Source : public QObject {
   Q_PROPERTY(QString kind READ kind CONSTANT)
   // IP address or "this computer"
   Q_PROPERTY(QString address READ address CONSTANT)
+  // Empty for an LSL stream
+  Q_PROPERTY(QList<yggdrasil::Setting*> settings READ settings CONSTANT)
   // In the words of the agent, e.g. "ready" or "streaming"
   Q_PROPERTY(QString state READ state NOTIFY stateChanged)
 
@@ -33,6 +38,7 @@ class Source : public QObject {
   QString type() const { return type_; }
   QString kind() const { return kind_; }
   QString address() const { return address_; }
+  QList<Setting*> settings() const { return settings_; }
   QString state() const { return state_; }
   void set_state(const QString& state);
 
@@ -44,6 +50,7 @@ class Source : public QObject {
   const QString type_;
   const QString kind_;
   const QString address_;
+  QList<Setting*> settings_;
   QString state_;
 };
 

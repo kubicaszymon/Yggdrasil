@@ -56,40 +56,16 @@ Window {
         color: Theme.divider
     }
 
-    // Right side, what is known about the chosen source
+    // Right side
     Item {
         anchors.left: divider.right
-        anchors.leftMargin: 24
         anchors.right: parent.right
-        anchors.rightMargin: 24
         height: parent.height
 
-        Column {
-            y: 15
-            width: parent.width
-            spacing: 6
+        SourceDetails {
+            anchors.fill: parent
             visible: window.chosen !== null
-
-            Text {
-                width: parent.width
-                text: window.chosen?.name ?? ""
-                textFormat: Text.PlainText
-                maximumLineCount: 1
-                elide: Text.ElideRight
-                color: Theme.text
-                font.pixelSize: 24
-                font.bold: true
-            }
-
-            Text {
-                width: parent.width
-                text: window.chosen ? window.chosen.kind + ", " + window.chosen.address : ""
-                textFormat: Text.PlainText
-                maximumLineCount: 1
-                elide: Text.ElideRight
-                color: Theme.softText
-                font.pixelSize: 15
-            }
+            source: window.chosen
         }
 
         Column {

@@ -1,0 +1,57 @@
+#ifndef YGGDRASIL_PLUGINS_ACQUISITION_SETTING_H_
+#define YGGDRASIL_PLUGINS_ACQUISITION_SETTING_H_
+
+#include <QJsonObject>
+#include <QList>
+#include <QObject>
+#include <QString>
+#include <QStringList>
+#include <QtQmlIntegration>
+
+namespace yggdrasil {
+
+// One thing that can be set in a device, for example its sampling rate. It
+// also keeps what the user has chosen.
+class Setting : public QObject {
+  Q_OBJECT
+  QML_ELEMENT
+  QML_UNCREATABLE("Every source creates its own settings")
+  Q_PROPERTY(QString name READ name CONSTANT)
+  // For example "Hz", it can be empty
+  Q_PROPERTY(QString unit READ unit CONSTANT)
+  // True when any number of options can be chosen, false when only one
+  Q_PROPERTY(bool many READ many CONSTANT)
+  Q_PROPERTY(QStringList options READ options CONSTANT)
+  // One value for every option
+  Q_PROPERTY(QList<bool> chosen READ chosen NOTIFY chosenChanged)
+  Q_PROPERTY(int chosenCount READ chosen_count NOTIFY chosenChanged)
+
+ public:
+  // The description comes from the message "devices".
+  Setting(const QJsonObject& description, QObject* parent);
+
+  QString name() const { return name_; }
+  QString unit() const { return unit_; }
+  bool many() const { return many_; }
+  QStringList options() const { return options_; }
+  QList<bool> chosen() const { return chosen_; }
+  int chosen_count() const { return static_cast<int>(chosen_.count(true)); }
+
+  // One of many is added or removed, otherwise it replaces the chosen one.
+  Q_INVOKABLE void click(int option);
+  Q_INVOKABLE void setAll(bool chosen);
+
+ signals:
+  void chosenChanged();
+
+ private:
+  const QString name_;
+  const QString unit_;
+  const bool many_;
+  QStringList options_;
+  QList<bool> chosen_;
+};
+
+}  // namespace yggdrasil
+
+#endif  // YGGDRASIL_PLUGINS_ACQUISITION_SETTING_H_

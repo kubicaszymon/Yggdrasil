@@ -8,6 +8,8 @@ qt_add_executable(acquisition
         main.cc
         network_search.h
         network_search.cc
+        setting.h
+        setting.cc
         source.h
         source.cc
         source_finder.h
@@ -25,9 +27,13 @@ qt_add_qml_module(acquisition
             qml/AddressPage.qml
             qml/ListRow.qml
             qml/Main.qml
+            qml/OptionButton.qml
+            qml/OptionGrid.qml
             qml/ScrollColumn.qml
+            qml/SettingSection.qml
             qml/SmallIconButton.qml
             qml/SourceBar.qml
+            qml/SourceDetails.qml
             qml/SourceRow.qml
         RESOURCES
             assets/acquisition.ico

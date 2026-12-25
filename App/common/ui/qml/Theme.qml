@@ -10,6 +10,7 @@ QtObject {
     readonly property color divider: "#374757"
     readonly property color border: "#647D97"
     readonly property color tree: "#88BCF2"
+    readonly property color treeHover: "#A3CBF5"
     readonly property color branch: "#647D97"
 
     readonly property color text: "#E8EDF3"
