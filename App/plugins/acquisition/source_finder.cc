@@ -1,5 +1,7 @@
 #include "plugins/acquisition/source_finder.h"
 
+#include <algorithm>
+
 namespace yggdrasil {
 
 SourceFinder::SourceFinder(QObject* parent) : QObject(parent) {
@@ -9,6 +11,17 @@ SourceFinder::SourceFinder(QObject* parent) : QObject(parent) {
           &SourceFinder::OnStreamFound);
   connect(&search_, &NetworkSearch::runningChanged, this,
           &SourceFinder::OnSearchingChanged);
+  // This search only brings back what is lost, new things wait for Refresh.
+  connect(&lost_search_, &NetworkSearch::agentFound, this,
+          [this](const QString& id, const QHostAddress& address, quint16 port) {
+            if (agents_.contains(id)) OnAgentFound(id, address, port);
+          });
+  connect(&lost_search_, &NetworkSearch::streamFound, this,
+          [this](const LslAnswer& answer, const QHostAddress& address) {
+            if (FindStream(answer) != nullptr) OnStreamFound(answer, address);
+          });
+  connect(&lost_search_, &NetworkSearch::runningChanged, this,
+          &SourceFinder::SearchLost);
   for (const SourceList* list : {&devices_, &streams_}) {
     connect(list, &SourceList::rowsInserted, this, &SourceFinder::OnChange);
     connect(list, &SourceList::rowsRemoved, this, &SourceFinder::OnChange);
@@ -25,12 +38,16 @@ QStringList SourceFinder::added_addresses() const {
 
 QStringList SourceFinder::connected_addresses() const {
   QStringList addresses;
-  for (const SourceList* list : {&devices_, &streams_}) {
-    for (const Source* source : list->sources()) {
-      addresses += addresses_.value(source->parent());
-    }
+  for (const Source* source : Sources()) {
+    if (source->contact()) addresses += addresses_.value(source->parent());
   }
   return addresses;
+}
+
+bool SourceFinder::any_lost() const {
+  const QList<Source*> sources = Sources();
+  return std::any_of(sources.begin(), sources.end(),
+                     [](const Source* source) { return source->lost(); });
 }
 
 void SourceFinder::search() {
@@ -59,8 +76,7 @@ void SourceFinder::removeAddress(const QString& address) {
 void SourceFinder::OnAgentFound(const QString& id, const QHostAddress& address,
                                 quint16 port) {
   AgentConnection* agent = agents_.value(id);
-  const bool known = agent != nullptr;
-  if (!known) {
+  if (agent == nullptr) {
     agent = new AgentConnection(this);
     agents_.insert(id, agent);
     connect(agent, &AgentConnection::added, this, &SourceFinder::AddDevice);
@@ -71,28 +87,57 @@ void SourceFinder::OnAgentFound(const QString& id, const QHostAddress& address,
       agent->deleteLater();
     });
   }
+  const bool connected = agent->running();
+  // The computer can have another address now.
+  if (!connected) addresses_.remove(agent);
   AddAddress(agent, address);
   // Last, because it can fail at once.
-  if (!known) agent->Open(address, port);
+  if (!connected) agent->Open(address, port);
 }
 
 void SourceFinder::OnStreamFound(const LslAnswer& answer,
                                  const QHostAddress& address) {
   if (IsDeviceStream(answer.source_id)) return;
-  LslStream* stream = lsl_streams_.value(answer.uid);
+  LslStream* stream = FindStream(answer);
   const bool known = stream != nullptr;
   if (!known) {
     stream = new LslStream(answer, address, this);
-    lsl_streams_.insert(answer.uid, stream);
+    lsl_streams_.append(stream);
     connect(stream, &LslStream::closed, this,
             [this, stream] { RemoveStream(stream); });
+    connect(stream->source(), &Source::changed, this, &SourceFinder::OnChange);
+  } else if (!stream->source()->contact()) {
+    addresses_.remove(stream);
+    stream->Return(answer, address);
   }
   AddAddress(stream, address);
   if (!known) streams_.Add(stream->source());
 }
 
+LslStream* SourceFinder::FindStream(const LslAnswer& answer) const {
+  for (LslStream* stream : lsl_streams_) {
+    if (stream->uid() == answer.uid) return stream;
+  }
+  for (LslStream* stream : lsl_streams_) {
+    if (stream->IsRestarted(answer)) return stream;
+  }
+  return nullptr;
+}
+
+void SourceFinder::SearchLost() {
+  QStringList addresses;
+  for (const Source* source : Sources()) {
+    if (!source->contact()) addresses += addresses_.value(source->parent());
+  }
+  if (addresses.isEmpty()) return;
+  addresses += added_addresses();
+  addresses.removeDuplicates();
+  lost_search_.Start(addresses);
+}
+
 void SourceFinder::AddDevice(Source* device) {
   connect(device, &Source::changed, this, &SourceFinder::RemoveDeviceStreams);
+  connect(device, &Source::changed, this, &SourceFinder::OnChange);
   devices_.Add(device);
   RemoveDeviceStreams();
 }
@@ -107,8 +152,9 @@ bool SourceFinder::IsDeviceStream(const QString& source_id) const {
 }
 
 void SourceFinder::RemoveDeviceStreams() {
-  // values() makes a copy, so the hash can change here.
-  for (LslStream* stream : lsl_streams_.values()) {
+  // A copy, because the list can change here.
+  const QList<LslStream*> streams = lsl_streams_;
+  for (LslStream* stream : streams) {
     if (IsDeviceStream(stream->source()->source_id())) RemoveStream(stream);
   }
 }
@@ -117,7 +163,7 @@ void SourceFinder::RemoveStream(LslStream* stream) {
   // It is deleted a moment later and must not call this again.
   stream->disconnect(this);
   streams_.Remove(stream->source());
-  lsl_streams_.remove(stream->uid());
+  lsl_streams_.removeOne(stream);
   addresses_.remove(stream);
   stream->deleteLater();
 }
@@ -135,8 +181,14 @@ void SourceFinder::AddAddress(const QObject* program,
   OnChange();
 }
 
+QList<Source*> SourceFinder::Sources() const {
+  return devices_.sources() + streams_.sources();
+}
+
 void SourceFinder::OnChange() {
+  SearchLost();
   emit connectedAddressesChanged();
+  emit anyLostChanged();
   CheckWanted();
 }
 
@@ -154,7 +206,8 @@ void SourceFinder::CheckWanted() {
 
 Source* SourceFinder::FindWanted(const SourceList& list) const {
   for (Source* source : list.sources()) {
-    if (addresses_.value(source->parent()).contains(wanted_)) return source;
+    const QStringList addresses = addresses_.value(source->parent());
+    if (source->contact() && addresses.contains(wanted_)) return source;
   }
   return nullptr;
 }

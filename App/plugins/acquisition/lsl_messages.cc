@@ -36,6 +36,7 @@ std::optional<LslAnswer> ReadLslAnswer(const QByteArray& packet) {
                          fields["name"],
                          fields["type"],
                          fields["source_id"],
+                         fields["hostname"],
                          fields["nominal_srate"].toDouble(),
                          fields["channel_count"].toInt(),
                          fields["v4service_port"].toUShort(),

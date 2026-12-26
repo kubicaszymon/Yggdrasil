@@ -15,14 +15,17 @@ ListRow {
     contentItem: RowLayout {
         spacing: 12
 
-        // Full when the data comes to this computer
+        // Full when the data comes to this computer or is lost
         Rectangle {
+            readonly property bool full: row.source.receiving || row.source.lost
+            readonly property color fullColor: row.source.lost ? Theme.warning : Theme.tree
+
             implicitWidth: 12
             implicitHeight: 12
             radius: 6
-            color: row.source.receiving ? Theme.tree : "transparent"
+            color: full ? fullColor : "transparent"
             border.width: 2
-            border.color: row.source.receiving ? Theme.tree : Theme.border
+            border.color: full ? fullColor : Theme.border
         }
 
         Column {
@@ -46,7 +49,7 @@ ListRow {
                 textFormat: Text.PlainText
                 maximumLineCount: 1
                 elide: Text.ElideRight
-                color: Theme.softText
+                color: row.source.lost ? Theme.warning : Theme.softText
                 font.pixelSize: 15
             }
         }

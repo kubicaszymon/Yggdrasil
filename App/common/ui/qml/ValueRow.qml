@@ -9,6 +9,8 @@ ColumnLayout {
 
     required property string name
     property string value: ""
+    // The value has the color of a warning
+    property bool warning: false
     property list<string> details: []
 
     spacing: 11
@@ -33,7 +35,7 @@ ColumnLayout {
             maximumLineCount: 1
             elide: Text.ElideRight
             horizontalAlignment: Text.AlignRight
-            color: Theme.text
+            color: row.warning ? Theme.warning : Theme.text
             font.bold: true
         }
     }

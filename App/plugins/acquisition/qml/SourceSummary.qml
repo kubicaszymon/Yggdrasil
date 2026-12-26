@@ -9,14 +9,34 @@ Column {
     required property Source source
     // An LSL stream has no settings, only the rate and the channels
     readonly property bool hasAgent: source?.hasAgent ?? true
+    readonly property bool lost: source?.lost ?? false
 
     topPadding: 19
     spacing: 17
 
-    ValueRow {
+    Column {
         width: parent.width
-        name: value === "" ? summary.source?.stateName ?? "" : "Streaming for"
-        value: summary.source?.streamingTime ?? ""
+        spacing: 11
+
+        ValueRow {
+            width: parent.width
+            name: {
+                if (summary.lost)
+                    return "Lost for";
+                return value === "" ? summary.source?.stateName ?? "" : "Streaming for";
+            }
+            value: (summary.lost ? summary.source.lostTime : summary.source?.streamingTime) ?? ""
+            warning: summary.lost
+        }
+
+        Text {
+            width: parent.width
+            visible: summary.lost
+            text: "It will be connected again when it comes back."
+            wrapMode: Text.Wrap
+            color: Theme.softText
+            font.pixelSize: 15
+        }
     }
 
     Rectangle {

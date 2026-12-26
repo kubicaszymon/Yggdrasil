@@ -28,6 +28,8 @@ struct LslAnswer {
   QString type;
   // The same after every start, but some streams have none
   QString source_id;
+  // The name of its computer
+  QString hostname;
   // Samples per second, 0 when they come at uneven times
   double rate = 0;
   int channel_count = 0;

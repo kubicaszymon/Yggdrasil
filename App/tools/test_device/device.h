@@ -43,6 +43,8 @@ class Device : public QObject {
   // Returns the reason when these values are refused, otherwise nothing.
   QString Start(const QJsonObject& values);
   void Stop();
+  // Pauses the second copy, so its signal comes later.
+  void SetPaused(bool paused);
 
  signals:
   void changed();
@@ -57,6 +59,7 @@ class Device : public QObject {
   int rate_ = 1000;
   QStringList channels_;
   QProcess sender_;
+  bool paused_ = false;
 };
 
 }  // namespace yggdrasil

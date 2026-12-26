@@ -5,12 +5,20 @@
 #include <QJsonDocument>
 #include <QNetworkDatagram>
 #include <QNetworkInterface>
+#include <QRandomGenerator>
 #include <QSysInfo>
 #include <QVariantMap>
 
 #include "common/messages.h"
 
 namespace yggdrasil {
+namespace {
+
+// Breaks of a weak Wi-Fi and the time between them, in milliseconds
+constexpr int kShortestBreak = 50;
+constexpr int kLongestBreak = 600;
+
+}  // namespace
 
 Agent::Agent(QObject* parent) : QObject(parent) {
   connect(&udp_, &QUdpSocket::readyRead, this, &Agent::AnswerQuestions);
@@ -37,6 +45,7 @@ Agent::Agent(QObject* parent) : QObject(parent) {
   UpdateAddresses();
   connect(&timer_, &QTimer::timeout, this, &Agent::OnTimer);
   timer_.start(kAliveInterval);
+  connect(&weak_timer_, &QTimer::timeout, this, &Agent::OnWeakTimer);
 }
 
 Agent::~Agent() {
@@ -56,6 +65,19 @@ QStringList Agent::clients() const {
   return names;
 }
 
+void Agent::setWifiLost(bool lost) {
+  wifi_lost_ = lost;
+  UpdatePause();
+  if (!lost) emit wifiReturned();
+}
+
+void Agent::setWeakWifi(bool weak) {
+  weak_break_ = false;
+  weak_timer_.stop();
+  if (weak) OnWeakTimer();
+  UpdatePause();
+}
+
 bool Agent::Listen(quint16 port) {
   // DontShareAddress: the next copy must not take the same port.
   if (udp_.bind(QHostAddress::AnyIPv4, port, QUdpSocket::DontShareAddress) &&
@@ -69,6 +91,7 @@ bool Agent::Listen(quint16 port) {
 void Agent::AnswerQuestions() {
   while (udp_.hasPendingDatagrams()) {
     const QNetworkDatagram packet = udp_.receiveDatagram();
+    if (wifi_lost_) continue;
     const QJsonObject question =
         QJsonDocument::fromJson(packet.data()).object();
     if (question["type"].toString() != "who is there") continue;
@@ -89,11 +112,17 @@ void Agent::OnConnection() {
     auto* silence = new QTimer(client);
     connect(silence, &QTimer::timeout, client, &QTcpSocket::abort);
     silence->start(kSilenceLimit);
-    connect(client, &QTcpSocket::readyRead, this, [this, client, silence] {
-      while (client->canReadLine()) {
+    const auto read = [this, client, silence] {
+      while (!wifi_lost_ && client->canReadLine()) {
         OnMessage(client, ReadMessage(client));
         silence->start();
       }
+    };
+    connect(client, &QTcpSocket::readyRead, this, read);
+    // Messages wait in the network during a short break.
+    connect(this, &Agent::wifiReturned, client, [this, client, read] {
+      SendDevices(client);
+      read();
     });
     connect(client, &QTcpSocket::disconnected, this, [this, client] {
       clients_.removeOne(client);
@@ -114,23 +143,36 @@ void Agent::OnMessage(QTcpSocket* client, const QJsonObject& message) {
   if (type == "start") {
     const QString refusal = device_->Start(message["values"].toObject());
     if (refusal.isEmpty()) return;
-    WriteMessage(
-        client,
-        {{"type", "refused"}, {"device", Device::kId}, {"reason", refusal}});
+    Send(client,
+         {{"type", "refused"}, {"device", Device::kId}, {"reason", refusal}});
   } else if (type == "stop") {
     device_->Stop();
   }
 }
 
+void Agent::Send(QTcpSocket* client, const QJsonObject& message) const {
+  if (!wifi_lost_) WriteMessage(client, message);
+}
+
 void Agent::SendDevices(QTcpSocket* client) const {
-  WriteMessage(client, {{"type", "devices"},
-                        {"devices", QJsonArray{device_->Describe()}}});
+  Send(client,
+       {{"type", "devices"}, {"devices", QJsonArray{device_->Describe()}}});
 }
 
 void Agent::OnTimer() {
-  for (QTcpSocket* client : clients_) WriteMessage(client, {{"type", "alive"}});
+  for (QTcpSocket* client : clients_) Send(client, {{"type", "alive"}});
   UpdateAddresses();
 }
+
+void Agent::OnWeakTimer() {
+  weak_break_ = !weak_break_;
+  UpdatePause();
+  // Every time another length
+  weak_timer_.start(
+      QRandomGenerator::global()->bounded(kShortestBreak, kLongestBreak));
+}
+
+void Agent::UpdatePause() { device_->SetPaused(wifi_lost_ || weak_break_); }
 
 void Agent::UpdateAddresses() {
   QVariantList addresses;

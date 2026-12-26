@@ -171,6 +171,27 @@ Window {
                 value: agent.device.channels.length + " of " + agent.device.allChannels.length
                 details: agent.device.channels
             }
+
+            Rectangle {
+                Layout.fillWidth: true
+                implicitHeight: 1
+                color: Theme.divider
+            }
+
+            // Switches that imitate a failure
+            OptionSwitch {
+                Layout.fillWidth: true
+                text: "Wi-Fi lost"
+                hint: "Works on, sends the data later"
+                onToggled: agent.setWifiLost(checked)
+            }
+
+            OptionSwitch {
+                Layout.fillWidth: true
+                text: "Weak Wi-Fi"
+                hint: "Short breaks all the time"
+                onToggled: agent.setWeakWifi(checked)
+            }
         }
     }
 }

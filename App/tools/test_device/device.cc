@@ -4,6 +4,7 @@
 #include <QJsonArray>
 #include <QJsonValue>
 
+#include "tools/test_device/process_pause.h"
 #include "tools/test_device/signal_sender.h"
 
 namespace yggdrasil {
@@ -25,6 +26,7 @@ Device::Device(const QString& name, const QString& source_id, QObject* parent)
       name_(name),
       source_id_(source_id),
       channels_(Electrodes()) {
+  EndChildrenWithThisProcess();
   // The messages of LSL go to the console of CLion.
   sender_.setProcessChannelMode(QProcess::ForwardedErrorChannel);
   // It writes one line, when its stream is there.
@@ -96,6 +98,13 @@ QString Device::Start(const QJsonObject& values) {
 void Device::Stop() {
   // The device is ready when the process has really ended.
   sender_.kill();
+}
+
+void Device::SetPaused(bool paused) {
+  if (paused == paused_) return;
+  paused_ = paused;
+  if (sender_.state() == QProcess::NotRunning) return;
+  SetProcessPaused(sender_.processId(), paused);
 }
 
 void Device::SetState(const QString& state) {

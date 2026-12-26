@@ -3,9 +3,9 @@
 #include <QNetworkDatagram>
 #include <QRegularExpression>
 #include <algorithm>
-#include <chrono>
-#include <optional>
+#include <utility>
 
+#include "common/messages.h"
 #include "plugins/acquisition/lsl_messages.h"
 
 namespace yggdrasil {
@@ -15,6 +15,11 @@ constexpr std::chrono::seconds kQuestionInterval(1);
 
 // About 50 times per second
 constexpr std::chrono::milliseconds kSampleInterval(20);
+
+// After a break the network sends the lost samples again. It tries after longer
+// and longer pauses, so they can come as late as the break was long, but not
+// later than after this time.
+constexpr std::chrono::minutes kLongestPause(2);
 
 // How many seconds of samples wait when the network or this program stops for
 // a moment. It is the usual value of LSL.
@@ -62,8 +67,38 @@ StreamReceiver::StreamReceiver(const QString& id, const QHostAddress& address)
   socket_.bind(QHostAddress::AnyIPv4);
   connect(&question_timer_, &QTimer::timeout, this, &StreamReceiver::Ask);
   connect(&sample_timer_, &QTimer::timeout, this, &StreamReceiver::TakeSamples);
+  renewal_timer_.setSingleShot(true);
+  // Without the uid every answer of the stream makes a new connection.
+  connect(&renewal_timer_, &QTimer::timeout, this, [this] { uid_.clear(); });
+  silence_.setSingleShot(true);
+  connect(&silence_, &QTimer::timeout, this, [this] {
+    time_.invalidate();
+    emit changed();
+  });
+  silence_.start(kSilenceLimit);
   question_timer_.start(kQuestionInterval);
   Ask();
+}
+
+bool StreamReceiver::rare() const {
+  // The rate of events is 0.
+  return description_ && description_->nominal_srate() < 1;
+}
+
+void StreamReceiver::CheckConnection(std::chrono::milliseconds break_time) {
+  // Nobody knows if something was lost, so the time starts from zero.
+  if (rare() && receiving()) {
+    time_.start();
+    seconds_ = 0;
+  }
+  // The stream can be a new one with the same source_id.
+  question_timer_.start();
+  Ask();
+  if (inlet_ == nullptr) return;
+  // 5 s passed before the break was noticed, and 5 s more are for the way.
+  renewal_timer_.start(
+      std::min<std::chrono::milliseconds>(break_time, kLongestPause) +
+      2 * kSilenceLimit);
 }
 
 void StreamReceiver::Ask() {
@@ -78,12 +113,18 @@ void StreamReceiver::ReadAnswers() {
   while (socket_.hasPendingDatagrams()) {
     const std::optional<LslAnswer> answer =
         ReadLslAnswer(socket_.receiveDatagram().data());
-    if (!answer || inlet_ != nullptr) continue;
+    if (!answer || !question_timer_.isActive()) continue;
     // Every stream of this computer answers.
     if (answer->uid != id_ && answer->source_id != id_) continue;
-    inlet_ = MakeInlet(answer->description, address_);
-    if (inlet_ == nullptr) continue;
+    // The connection with this stream can still go on.
+    if (inlet_ != nullptr && answer->uid == uid_) continue;
+    auto inlet = MakeInlet(answer->description, address_);
+    if (inlet == nullptr) continue;
+    inlet_ = std::move(inlet);
+    uid_ = answer->uid;
+    description_.reset();
     question_timer_.stop();
+    renewal_timer_.stop();
     sample_timer_.start(kSampleInterval);
   }
 }
@@ -99,21 +140,25 @@ void StreamReceiver::TakeSamples() {
   } catch (const lsl::timeout_error&) {
     return;  // Still connecting
   } catch (const lsl::lost_error&) {
+    const bool was_receiving = receiving();
     inlet_.reset();
-    description_.reset();
-    channel_names_.clear();
     sample_timer_.stop();
+    renewal_timer_.stop();
     question_timer_.start();
     time_.invalidate();
-    seconds_ = 0;
     emit changed();
+    if (was_receiving) emit ended();
     return;
   }
   // The samples go nowhere until the first plugin needs them.
-  const bool silent = inlet_->flush() == 0;
-  // Events come rarely.
-  const bool events = description_->nominal_srate() == lsl::IRREGULAR_RATE;
-  if (silent && !events) return;
+  const bool samples = inlet_->flush() > 0;
+  if (samples) {
+    question_timer_.stop();
+    renewal_timer_.stop();
+  } else if (!rare()) {
+    return;
+  }
+  silence_.start();
 
   const bool first = !receiving();
   if (first) time_.start();

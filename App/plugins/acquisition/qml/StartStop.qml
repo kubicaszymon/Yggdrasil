@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import Yggdrasil.Ui
 
 // Start and Stop of a device, Stop asks first. Connect and Disconnect of a
-// source that streams without a Start here.
+// source that streams without a Start here. A lost source has only one button.
 RowLayout {
     id: buttons
 
@@ -11,14 +11,16 @@ RowLayout {
     required property Source source
     readonly property bool hasAgent: source?.hasAgent ?? false
     readonly property bool working: source?.working ?? false
+    readonly property bool canStop: source?.canStop ?? false
+    readonly property bool lost: source?.lost ?? false
     // Shows the question "Stop ...?" instead of Stop
     property bool asking: false
 
     spacing: 8
 
     onSourceChanged: asking = false
-    // The device can be stopped from another computer
-    onWorkingChanged: asking = false
+    // The device can be lost or stopped from another computer
+    onCanStopChanged: asking = false
     Window.onVisibilityChanged: {
         if (Window.visibility === Window.Hidden)
             asking = false;
@@ -48,8 +50,8 @@ RowLayout {
     TextButton {
         id: stopButton
 
-        visible: buttons.hasAgent && buttons.working && !buttons.asking
-        enabled: buttons.source?.canStop ?? false
+        visible: buttons.hasAgent && buttons.working && !buttons.lost && !buttons.asking
+        enabled: buttons.canStop
         text: "Stop"
         onClicked: buttons.asking = true
     }
@@ -63,6 +65,12 @@ RowLayout {
         onClicked: buttons.source.connected = !connected
         // With this the second click of a double click does nothing
         onDoubleClicked: {}
+    }
+
+    TextButton {
+        visible: buttons.lost
+        text: "Stop searching"
+        onClicked: buttons.source.stopSearching()
     }
 
     // Buttons of the question

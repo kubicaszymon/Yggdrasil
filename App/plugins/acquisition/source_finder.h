@@ -3,6 +3,7 @@
 
 #include <QHash>
 #include <QHostAddress>
+#include <QList>
 #include <QObject>
 #include <QString>
 #include <QStringList>
@@ -33,9 +34,10 @@ class SourceFinder : public QObject {
   // Addresses that every search asks too, also after the next start
   Q_PROPERTY(QStringList addedAddresses READ added_addresses NOTIFY
                  addedAddressesChanged)
-  // Addresses of everything on both lists
+  // Addresses of everything on both lists that is not lost
   Q_PROPERTY(QStringList connectedAddresses READ connected_addresses NOTIFY
                  connectedAddressesChanged)
+  Q_PROPERTY(bool anyLost READ any_lost NOTIFY anyLostChanged)
 
  public:
   explicit SourceFinder(QObject* parent = nullptr);
@@ -48,6 +50,7 @@ class SourceFinder : public QObject {
   }
   QStringList added_addresses() const;
   QStringList connected_addresses() const;
+  bool any_lost() const;
 
   // Everything that is already on the lists stays there.
   Q_INVOKABLE void search();
@@ -63,6 +66,7 @@ class SourceFinder : public QObject {
   void searchingChanged();
   void addedAddressesChanged();
   void connectedAddressesChanged();
+  void anyLostChanged();
   // The device or the stream from connectTo() is on a list.
   void connectedTo(yggdrasil::Source* source);
 
@@ -70,6 +74,10 @@ class SourceFinder : public QObject {
   void OnAgentFound(const QString& id, const QHostAddress& address,
                     quint16 port);
   void OnStreamFound(const LslAnswer& answer, const QHostAddress& address);
+  // Returns null when the stream is not on the list.
+  LslStream* FindStream(const LslAnswer& answer) const;
+  // Asks again and again as long as there is no contact with something.
+  void SearchLost();
   void AddDevice(Source* device);
   // The stream of a device does not stand on the second list.
   bool IsDeviceStream(const QString& source_id) const;
@@ -78,7 +86,9 @@ class SourceFinder : public QObject {
   void RemoveStream(LslStream* stream);
   void OnSearchingChanged();
   void AddAddress(const QObject* program, const QHostAddress& address);
-  // Called after every answer and every change of the lists.
+  // Everything on both lists
+  QList<Source*> Sources() const;
+  // Called after every answer and every change of the lists and the sources.
   void OnChange();
   void CheckWanted();
   // Returns null when nothing on the list has the wanted address.
@@ -87,12 +97,12 @@ class SourceFinder : public QObject {
 
   SettingsFile file_;
   NetworkSearch search_;
+  NetworkSearch lost_search_;
   // The address from connectTo(), until something from it is on a list
   QString wanted_;
   // By the id of the agent, because it can have more than one address
   QHash<QString, AgentConnection*> agents_;
-  // By the uid of the stream
-  QHash<QString, LslStream*> lsl_streams_;
+  QList<LslStream*> lsl_streams_;
   // All addresses from which an agent or a stream has answered. The key is the
   // parent of its sources.
   QHash<const QObject*, QStringList> addresses_;

@@ -43,9 +43,15 @@ class Agent : public QObject {
   QVariantList addresses() const { return addresses_; }
   QStringList clients() const;
 
+  // Nobody can reach the device. It works on and sends its data later.
+  Q_INVOKABLE void setWifiLost(bool lost);
+  // The signal has short breaks all the time.
+  Q_INVOKABLE void setWeakWifi(bool weak);
+
  signals:
   void addressesChanged();
   void clientsChanged();
+  void wifiReturned();
 
  private:
   // Returns false when this port is taken, for UDP or for TCP.
@@ -53,15 +59,24 @@ class Agent : public QObject {
   void AnswerQuestions();
   void OnConnection();
   void OnMessage(QTcpSocket* client, const QJsonObject& message);
+  // Sends nothing when the Wi-Fi is lost.
+  void Send(QTcpSocket* client, const QJsonObject& message) const;
   // Tells one computer what the device is, what it does and what can be set.
   void SendDevices(QTcpSocket* client) const;
   void OnTimer();
+  // A break of a weak Wi-Fi begins or ends.
+  void OnWeakTimer();
+  void UpdatePause();
   void UpdateAddresses();
 
   QUdpSocket udp_;
   QTcpServer server_;
   QList<QTcpSocket*> clients_;
   QTimer timer_;
+  // Runs when the Wi-Fi is weak
+  QTimer weak_timer_;
+  bool wifi_lost_ = false;
+  bool weak_break_ = false;
 
   QString id_;
   QString name_;

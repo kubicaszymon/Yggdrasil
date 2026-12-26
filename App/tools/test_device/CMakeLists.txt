@@ -5,6 +5,8 @@ qt_add_executable(test_device
         device.h
         device.cc
         main.cc
+        process_pause.h
+        process_pause.cc
         signal_sender.h
         signal_sender.cc
 )
