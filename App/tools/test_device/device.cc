@@ -42,7 +42,7 @@ Device::Device(const QString& name, const QString& source_id, QObject* parent)
           [this] { SetState("streaming"); });
   connect(&sender_, &QProcess::stateChanged, this,
           [this](QProcess::ProcessState state) {
-            if (state == QProcess::NotRunning) SetState("ready");
+            if (state == QProcess::NotRunning) OnSenderEnded();
           });
 }
 
@@ -84,6 +84,7 @@ QJsonObject Device::Describe() const {
 }
 
 QString Device::Start(const QJsonObject& values) {
+  if (unplugged_) return "The amplifier is not connected";
   if (state_ != "ready") return "Already started";
   if (refusing_) return "The amplifier does not answer";
   if (!Rates().contains(values["rate"])) return "Wrong sampling rate";
@@ -107,6 +108,7 @@ QString Device::Start(const QJsonObject& values) {
       QCoreApplication::applicationFilePath(),
       QStringList{kSendSignal, name_, source_id_, QString::number(rate_)} +
           channels_);
+  TellSender();
   return "";
 }
 
@@ -127,6 +129,24 @@ void Device::SetPaused(bool paused) {
   if (sender_.state() == QProcess::NotRunning) return;
   SetProcessPaused(sender_.processId(), paused);
 }
+
+void Device::setUnplugged(bool on) {
+  unplugged_ = on;
+  if (sender_.state() == QProcess::NotRunning) {
+    OnSenderEnded();
+  } else {
+    sender_.kill();
+  }
+}
+
+void Device::setSilent(bool on) {
+  silent_ = on;
+  if (sender_.state() != QProcess::NotRunning) TellSender();
+}
+
+void Device::OnSenderEnded() { SetState(unplugged_ ? "no hardware" : "ready"); }
+
+void Device::TellSender() { sender_.putChar(silent_ ? kSilence : kSamples); }
 
 void Device::SetState(const QString& state) {
   state_ = state;

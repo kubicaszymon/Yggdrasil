@@ -59,6 +59,7 @@ Source::Source(const QJsonObject& description, const QHostAddress& address,
       // Agents give every device an id.
       has_agent_(description.contains("id")),
       state_(description["state"].toString()),
+      error_(description["reason"].toString()),
       source_id_(description["source_id"].toString()) {
   lost_timer_.setSingleShot(true);
   connect(&lost_timer_, &QTimer::timeout, this, &Source::OnChange);
@@ -106,9 +107,11 @@ QString Source::address() const {
 QString Source::state_name() const {
   if (lost_) {
     if (!refusal_.isEmpty()) return "Lost, start refused";
-    const bool silent = receiver_ != nullptr && receiver_->silent();
-    const bool starting = contact_ && started() && !silent;
-    return starting || needs_start() ? "Lost, starting" : "Lost, searching";
+    if (no_data()) return "No data";
+    if (contact_ && (started() || needs_start())) return "Lost, starting";
+    // Another computer has to start a device that is only connected here.
+    if (!contact_ || state_ == "ready") return "Lost, searching";
+    return "Lost, " + state_;
   }
   // Only the agent knows when the device has stopped.
   if (started() && waiting_) return "Stopping";
@@ -135,7 +138,22 @@ QString Source::lost_time() const {
   return lost_ ? TimeText(lost_time_.elapsed() / 1000) : "";
 }
 
+bool Source::no_data() const {
+  return lost_ && contact_ && receiver_ != nullptr && receiver_->silent();
+}
+
 QString Source::lost_hint() const {
+  if (no_data()) {
+    if (!receiver_->connected()) {
+      return QString(
+                 "This computer cannot connect to it. A firewall can block the "
+                 "ports %1 to %2.")
+          .arg(kFirstLslPort)
+          .arg(kLastLslPort);
+    }
+    const QString hint = "It answers, but no samples come from it.";
+    return started_here_ ? hint + " Stop and Start can help." : hint;
+  }
   if (stopping_) return "It will be stopped when it comes back.";
   if (!refusal_.isEmpty()) return "Acquisition keeps trying to start it.";
   if (started_here_) {
@@ -149,11 +167,12 @@ bool Source::can_start() const {
 }
 
 bool Source::can_stop() const {
-  return has_agent_ && contact_ && started() && !waiting_ && !lost_;
+  return has_agent_ && contact_ && started() && !waiting_ &&
+         (!lost_ || no_data());
 }
 
 bool Source::can_connect() const {
-  return state_ == "streaming" && !started_here_ && !lost_;
+  return state_ == "streaming" && !started_here_ && (!lost_ || no_data());
 }
 
 void Source::set_connected(bool connected) {
@@ -207,6 +226,12 @@ void Source::Update(const QJsonObject& description,
     if (returned && stopping_) emit stopRequested();
     if (needs_start()) StartLater();
   }
+  // It can change when the state stays the same.
+  const QString error = description["reason"].toString();
+  if (error != error_) {
+    error_ = error;
+    OnChange();
+  }
   // Before Start the user chooses the settings, after it only the device knows
   // them, because another computer could have started it.
   if (!started()) return;
@@ -233,6 +258,7 @@ void Source::LoseContact() {
   // The answer will not come any more.
   waiting_ = false;
   refusal_.clear();
+  if (receiver_ != nullptr) receiver_->LoseContact();
   OnChange();
 }
 
@@ -311,7 +337,7 @@ void Source::StartLater() {
 void Source::OnContact(bool same_stream) {
   if (same_stream && receiver_ != nullptr) {
     const qint64 time = lost_time_.isValid() ? lost_time_.elapsed() : 0;
-    receiver_->CheckConnection(std::chrono::milliseconds(time));
+    receiver_->ReturnContact(std::chrono::milliseconds(time));
   } else {
     UpdateReceiver();
   }

@@ -57,9 +57,11 @@ int SendSignal(const QStringList& arguments) {
   std::fflush(stdout);
 
   // The input closes when the first copy ends, also when it crashes.
+  std::atomic<bool> silent = std::getchar() == kSilence;
   std::atomic<bool> ended = false;
-  std::thread input([&ended] {
-    while (std::getchar() != EOF) {
+  std::thread input([&silent, &ended] {
+    for (int c = std::getchar(); c != EOF; c = std::getchar()) {
+      silent = c == kSilence;
     }
     ended = true;
   });
@@ -71,6 +73,8 @@ int SendSignal(const QStringList& arguments) {
     std::this_thread::sleep_for(kGroupTime);
     // The clock says how many, so no sample is lost when this copy is paused.
     const auto due = static_cast<qint64>((lsl::local_clock() - start) * rate);
+    // Samples that are missing now do not come later.
+    if (silent) count = due;
     for (; count < due; ++count) {
       const double time = static_cast<double>(count) / rate;
       // A sine of 1 Hz, 2 Hz, 3 Hz...

@@ -70,6 +70,8 @@ Column {
         ValueRow {
             width: parent.width
             name: {
+                if (summary.source?.noData)
+                    return "No data for";
                 if (summary.lost)
                     return "Lost for";
                 return value === "" ? summary.source?.stateName ?? "" : "Streaming for";

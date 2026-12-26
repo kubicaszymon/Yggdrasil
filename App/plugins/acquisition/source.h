@@ -45,7 +45,9 @@ class Source : public QObject {
   Q_PROPERTY(bool lost READ lost NOTIFY changed)
   // For how long it is lost, e.g. "12 s", empty when it is not
   Q_PROPERTY(QString lostTime READ lost_time NOTIFY changed)
-  // For the user, what happens when a lost source comes back
+  // It is lost, but it answers and says that it streams.
+  Q_PROPERTY(bool noData READ no_data NOTIFY changed)
+  // For the user, what can be done or what happens when it comes back
   Q_PROPERTY(QString lostHint READ lost_hint NOTIFY changed)
   // For the user, the data is not as expected. It stays until acceptSettings().
   Q_PROPERTY(QString warning READ warning NOTIFY changed)
@@ -57,8 +59,8 @@ class Source : public QObject {
   // After a click both are false until the agent answers
   Q_PROPERTY(bool canStart READ can_start NOTIFY changed)
   Q_PROPERTY(bool canStop READ can_stop NOTIFY changed)
-  // Why the agent refused the last Start, otherwise empty
-  Q_PROPERTY(QString refusal READ refusal NOTIFY changed)
+  // For the user, why the device did not start or cannot work, otherwise empty
+  Q_PROPERTY(QString problem READ problem NOTIFY changed)
   // It streams without a Start here, so the user decides if its data comes
   Q_PROPERTY(bool canConnect READ can_connect NOTIFY changed)
   Q_PROPERTY(bool connected READ connected WRITE set_connected NOTIFY changed)
@@ -91,13 +93,14 @@ class Source : public QObject {
   QString streaming_time() const;
   bool lost() const { return lost_; }
   QString lost_time() const;
+  bool no_data() const;
   QString lost_hint() const;
   QString warning() const { return warning_; }
   QString warning_hint() const { return warning_hint_; }
   bool working() const { return started() || lost_; }
   bool can_start() const;
   bool can_stop() const;
-  QString refusal() const { return refusal_; }
+  QString problem() const { return refusal_.isEmpty() ? error_ : refusal_; }
   bool can_connect() const;
   bool connected() const { return connected_; }
   void set_connected(bool connected);
@@ -181,11 +184,14 @@ class Source : public QObject {
   QList<Setting*> settings_;
   // In the words of the agent, e.g. "ready" or "streaming"
   QString state_;
+  // The reason of the state "error"
+  QString error_;
   QString source_id_;
   // True after Start and Stop, until the agent answers
   bool waiting_ = false;
   // The user has clicked Stop and the device has not stopped yet.
   bool stopping_ = false;
+  // Why the agent refused the last Start
   QString refusal_;
   // Its data comes after a Start here or when the user has connected it.
   bool started_here_ = false;

@@ -229,6 +229,20 @@ Window {
 
             OptionSwitch {
                 Layout.fillWidth: true
+                text: "Amplifier unplugged"
+                hint: "Answers, but has no hardware"
+                onToggled: agent.device.setUnplugged(checked)
+            }
+
+            OptionSwitch {
+                Layout.fillWidth: true
+                text: "No samples"
+                hint: "The stream exists, but it is silent"
+                onToggled: agent.device.setSilent(checked)
+            }
+
+            OptionSwitch {
+                Layout.fillWidth: true
                 text: "Other electrodes"
                 hint: "And another rate, from the next start"
                 onToggled: agent.device.setOtherElectrodes(checked)

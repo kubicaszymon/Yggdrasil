@@ -17,7 +17,7 @@ class Device : public QObject {
   QML_ELEMENT
   QML_UNCREATABLE("The agent creates the device")
   Q_PROPERTY(QString name READ name CONSTANT)
-  // "ready", "starting" or "streaming"
+  // "ready", "starting", "streaming" or "no hardware"
   Q_PROPERTY(QString state READ state NOTIFY changed)
   // Settings of the last Start, they stay after Stop
   Q_PROPERTY(int rate READ rate NOTIFY changed)
@@ -52,12 +52,19 @@ class Device : public QObject {
   // From the next start it works with another rate and other electrodes.
   Q_INVOKABLE void setOtherElectrodes(bool on) { other_electrodes_ = on; }
   Q_INVOKABLE void setRefusing(bool on) { refusing_ = on; }
+  // The agent works on, but it cannot see the amplifier.
+  Q_INVOKABLE void setUnplugged(bool on);
+  // The stream works on without samples.
+  Q_INVOKABLE void setSilent(bool on);
 
  signals:
   void changed();
 
  private:
   void SetState(const QString& state);
+  void OnSenderEnded();
+  // Says if there are samples.
+  void TellSender();
 
   const QString name_;
   // The name of its LSL stream
@@ -70,6 +77,8 @@ class Device : public QObject {
   bool paused_ = false;
   bool other_electrodes_ = false;
   bool refusing_ = false;
+  bool unplugged_ = false;
+  bool silent_ = false;
 };
 
 }  // namespace yggdrasil

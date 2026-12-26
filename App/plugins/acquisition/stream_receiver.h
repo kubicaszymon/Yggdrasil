@@ -40,11 +40,14 @@ class StreamReceiver : public QObject {
   // sends it.
   StreamReceiver(const QString& id, const QHostAddress& address);
 
-  // False until the first sample comes and after 5 s without any. A rare
-  // stream only has to be connected.
+  // False until the first sample comes and after a silence. A rare stream only
+  // has to be connected.
   bool receiving() const { return time_.isValid(); }
-  // Nothing has come for 5 s
+  // Nothing has come for 6 s, or for 5 s without contact. After a break it has
+  // more time.
   bool silent() const { return !silence_.isActive(); }
+  // False when the stream could never be reached
+  bool connected() const { return connected_; }
   // Events or less than one sample per second, so silence is normal
   bool rare() const;
   // Whole seconds from the first sample to the last one, for a rare stream
@@ -53,9 +56,11 @@ class StreamReceiver : public QObject {
   // Only when receiving
   const StreamDescription& description() const { return *description_; }
 
-  // The computer answers again after a break of this length. The old
-  // connection can go on by itself, otherwise a new one is made.
-  void CheckConnection(std::chrono::milliseconds break_time);
+  // The computer does not answer.
+  void LoseContact();
+  // It answers again after a break of this length. The old connection can go on
+  // by itself, otherwise a new one is made.
+  void ReturnContact(std::chrono::milliseconds break_time);
 
  signals:
   // It begins, one more second has passed or nothing comes any more
@@ -68,6 +73,8 @@ class StreamReceiver : public QObject {
   void ReadAnswers();
   // Takes everything that LSL has received since the last call.
   void TakeSamples();
+  // Makes a new connection when nothing comes in this time.
+  void RenewAfter(std::chrono::milliseconds time);
 
   const QString id_;
   const QHostAddress address_;
@@ -78,8 +85,10 @@ class StreamReceiver : public QObject {
   std::unique_ptr<lsl::stream_inlet> inlet_;
   // Of the found stream
   QString uid_;
-  // After a break the old connection has this time to go on
+  // The old connection has this time to go on
   QTimer renewal_timer_;
+  bool contact_ = true;
+  bool connected_ = false;
   // Empty until it is read, always before the first sample
   std::optional<StreamDescription> description_;
   QTimer sample_timer_;

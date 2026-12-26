@@ -13,7 +13,7 @@ Item {
     // True when the settings have their own window
     required property bool ownWindow
     readonly property bool working: source?.working ?? false
-    readonly property bool refused: (source?.refusal ?? "") !== ""
+    readonly property string problem: source?.problem ?? ""
     // The first setting with electrodes, null when there is none
     readonly property Setting electrodes: {
         for (const setting of source?.settings ?? []) {
@@ -53,14 +53,14 @@ Item {
         Text {
             width: parent.width
             text: {
-                if (details.refused)
-                    return details.source.refusal;
+                if (details.problem !== "")
+                    return details.problem;
                 return details.source ? details.source.kind + ", " + details.source.address : "";
             }
             textFormat: Text.PlainText
             maximumLineCount: 1
             elide: Text.ElideRight
-            color: details.refused ? Theme.warning : Theme.softText
+            color: details.problem !== "" ? Theme.warning : Theme.softText
             font.pixelSize: 15
         }
     }

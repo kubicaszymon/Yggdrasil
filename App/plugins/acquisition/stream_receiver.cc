@@ -17,10 +17,18 @@ constexpr std::chrono::seconds kQuestionInterval(1);
 // About 50 times per second
 constexpr std::chrono::milliseconds kSampleInterval(20);
 
+// The limit of the silence when there is contact. Without contact it is
+// shorter, so a broken network never looks like a stream without samples.
+constexpr std::chrono::seconds kSampleSilence = kSilenceLimit + kAliveInterval;
+
 // After a break the network sends the lost samples again. It tries after longer
 // and longer pauses, so they can come as late as the break was long, but not
 // later than after this time.
 constexpr std::chrono::minutes kLongestPause(2);
+
+// The old connection has this time in addition. 5 s pass before a break is
+// noticed, and 5 s more are for the way.
+constexpr std::chrono::seconds kRenewalTime = 2 * kSilenceLimit;
 
 // How many seconds of samples wait when the network or this program stops for
 // a moment. It is the usual value of LSL.
@@ -82,10 +90,13 @@ StreamReceiver::StreamReceiver(const QString& id, const QHostAddress& address)
   connect(&renewal_timer_, &QTimer::timeout, this, [this] { uid_.clear(); });
   silence_.setSingleShot(true);
   connect(&silence_, &QTimer::timeout, this, [this] {
+    // A connection can break without an error. A new one is made only once,
+    // because older senders keep each closed one in memory until they send.
+    if (receiving() && contact_) RenewAfter(kRenewalTime);
     time_.invalidate();
     emit changed();
   });
-  silence_.start(kSilenceLimit);
+  silence_.start(kSampleSilence);
   question_timer_.start(kQuestionInterval);
   Ask();
 }
@@ -95,20 +106,33 @@ bool StreamReceiver::rare() const {
   return description_ && description_->rate < 1;
 }
 
-void StreamReceiver::CheckConnection(std::chrono::milliseconds break_time) {
+void StreamReceiver::LoseContact() {
+  contact_ = false;
+  // The samples wait in the old connection until the end of the break.
+  renewal_timer_.stop();
+  // Without contact the limit of the silence is one second shorter.
+  const auto rest = silence_.remainingTimeAsDuration() - kAliveInterval;
+  silence_.start(std::max(rest, std::chrono::milliseconds(0)));
+}
+
+void StreamReceiver::ReturnContact(std::chrono::milliseconds break_time) {
+  contact_ = true;
   // Nobody knows if something was lost, so the time starts from zero.
   if (rare() && receiving()) {
     time_.start();
     seconds_ = 0;
   }
-  // The stream can be a new one with the same source_id.
-  question_timer_.start();
-  Ask();
-  if (inlet_ == nullptr) return;
-  // 5 s passed before the break was noticed, and 5 s more are for the way.
-  renewal_timer_.start(
+  const std::chrono::milliseconds time =
       std::min<std::chrono::milliseconds>(break_time, kLongestPause) +
-      2 * kSilenceLimit);
+      kRenewalTime;
+  RenewAfter(time);
+  if (receiving()) {
+    // The samples came back first, so only the usual limit is longer again.
+    silence_.start(silence_.remainingTimeAsDuration() + kAliveInterval);
+  } else {
+    // The new connection has its own time.
+    silence_.start(time + kSampleSilence);
+  }
 }
 
 void StreamReceiver::Ask() {
@@ -145,6 +169,7 @@ void StreamReceiver::TakeSamples() {
     // Zero seconds, because waiting would stop the window.
     inlet_->open_stream(0);
     if (!description_) description_ = ReadDescription(inlet_->info(0));
+    connected_ = true;
   } catch (const lsl::timeout_error&) {
     return;  // Still connecting
   } catch (const lsl::lost_error&) {
@@ -166,7 +191,7 @@ void StreamReceiver::TakeSamples() {
   } else if (!rare()) {
     return;
   }
-  silence_.start();
+  silence_.start(contact_ ? kSampleSilence : kSilenceLimit);
 
   const bool first = !receiving();
   if (first) time_.start();
@@ -174,6 +199,13 @@ void StreamReceiver::TakeSamples() {
   if (!first && seconds == seconds_) return;
   seconds_ = seconds;
   emit changed();
+}
+
+void StreamReceiver::RenewAfter(std::chrono::milliseconds time) {
+  // The stream can be a new one with the same source_id.
+  question_timer_.start();
+  Ask();
+  renewal_timer_.start(time);
 }
 
 }  // namespace yggdrasil
