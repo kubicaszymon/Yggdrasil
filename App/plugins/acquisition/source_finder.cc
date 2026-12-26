@@ -44,10 +44,11 @@ QStringList SourceFinder::connected_addresses() const {
   return addresses;
 }
 
-bool SourceFinder::any_lost() const {
+bool SourceFinder::alert() const {
   const QList<Source*> sources = Sources();
-  return std::any_of(sources.begin(), sources.end(),
-                     [](const Source* source) { return source->lost(); });
+  return std::any_of(sources.begin(), sources.end(), [](const Source* source) {
+    return source->lost() || !source->warning().isEmpty();
+  });
 }
 
 void SourceFinder::search() {
@@ -188,7 +189,7 @@ QList<Source*> SourceFinder::Sources() const {
 void SourceFinder::OnChange() {
   SearchLost();
   emit connectedAddressesChanged();
-  emit anyLostChanged();
+  emit alertChanged();
   CheckWanted();
 }
 

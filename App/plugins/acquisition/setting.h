@@ -30,6 +30,8 @@ class Setting : public QObject {
   // One value for every option
   Q_PROPERTY(QList<bool> chosen READ chosen NOTIFY chosenChanged)
   Q_PROPERTY(int chosenCount READ chosen_count NOTIFY chosenChanged)
+  // What was chosen at the last Expect()
+  Q_PROPERTY(QList<bool> expected READ expected NOTIFY expectedChanged)
 
  public:
   // The description comes from the message "devices".
@@ -44,10 +46,15 @@ class Setting : public QObject {
   QList<bool> chosen() const { return chosen_; }
   int chosen_count() const { return static_cast<int>(chosen_.count(true)); }
 
-  // What is chosen, as in the messages: one option or a list of them.
-  // Undefined when none of the options is chosen and one is needed.
-  QJsonValue value() const;
+  QList<bool> expected() const { return expected_; }
+  bool changed() const { return chosen_ != expected_; }
+
   void set_value(const QJsonValue& value);
+  // The device should work with what is chosen now.
+  void Expect();
+  // As in the messages: one option or a list of them. Undefined when none of
+  // the options was chosen and one is needed.
+  QJsonValue expected_value() const;
 
   // One of many is added or removed, otherwise it replaces the chosen one.
   Q_INVOKABLE void click(int option);
@@ -55,6 +62,7 @@ class Setting : public QObject {
 
  signals:
   void chosenChanged();
+  void expectedChanged();
 
  private:
   const QString id_;
@@ -66,6 +74,7 @@ class Setting : public QObject {
   QStringList options_;
   QVariantList places_;
   QList<bool> chosen_;
+  QList<bool> expected_;
 };
 
 }  // namespace yggdrasil

@@ -47,6 +47,8 @@ class Agent : public QObject {
   Q_INVOKABLE void setWifiLost(bool lost);
   // The signal has short breaks all the time.
   Q_INVOKABLE void setWeakWifi(bool weak);
+  // The device is off, and starts anew when the battery is back.
+  Q_INVOKABLE void setBatteryRemoved(bool removed);
 
  signals:
   void addressesChanged();
@@ -59,7 +61,9 @@ class Agent : public QObject {
   void AnswerQuestions();
   void OnConnection();
   void OnMessage(QTcpSocket* client, const QJsonObject& message);
-  // Sends nothing when the Wi-Fi is lost.
+  // Nothing comes from the device and nothing reaches it.
+  bool silent() const { return wifi_lost_ || battery_removed_; }
+  // Sends nothing when the device is silent.
   void Send(QTcpSocket* client, const QJsonObject& message) const;
   // Tells one computer what the device is, what it does and what can be set.
   void SendDevices(QTcpSocket* client) const;
@@ -76,6 +80,7 @@ class Agent : public QObject {
   // Runs when the Wi-Fi is weak
   QTimer weak_timer_;
   bool wifi_lost_ = false;
+  bool battery_removed_ = false;
   bool weak_break_ = false;
 
   QString id_;

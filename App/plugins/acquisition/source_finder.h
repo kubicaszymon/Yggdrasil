@@ -37,7 +37,9 @@ class SourceFinder : public QObject {
   // Addresses of everything on both lists that is not lost
   Q_PROPERTY(QStringList connectedAddresses READ connected_addresses NOTIFY
                  connectedAddressesChanged)
-  Q_PROPERTY(bool anyLost READ any_lost NOTIFY anyLostChanged)
+  // The user should look at the window, because a source is lost or has a
+  // warning.
+  Q_PROPERTY(bool alert READ alert NOTIFY alertChanged)
 
  public:
   explicit SourceFinder(QObject* parent = nullptr);
@@ -50,7 +52,7 @@ class SourceFinder : public QObject {
   }
   QStringList added_addresses() const;
   QStringList connected_addresses() const;
-  bool any_lost() const;
+  bool alert() const;
 
   // Everything that is already on the lists stays there.
   Q_INVOKABLE void search();
@@ -66,7 +68,7 @@ class SourceFinder : public QObject {
   void searchingChanged();
   void addedAddressesChanged();
   void connectedAddressesChanged();
-  void anyLostChanged();
+  void alertChanged();
   // The device or the stream from connectTo() is on a list.
   void connectedTo(yggdrasil::Source* source);
 

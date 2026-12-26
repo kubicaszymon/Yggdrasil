@@ -7,10 +7,21 @@ ListRow {
     id: row
 
     required property Source source
+    readonly property bool changed: source.warning !== ""
 
     implicitHeight: 54
     horizontalPadding: 16
     text: source.name
+
+    // It came back with other settings
+    Rectangle {
+        anchors.fill: parent
+        anchors.margins: 3
+        visible: row.changed
+        radius: 4
+        color: "transparent"
+        border.color: Theme.warning
+    }
 
     contentItem: RowLayout {
         spacing: 12
@@ -49,7 +60,7 @@ ListRow {
                 textFormat: Text.PlainText
                 maximumLineCount: 1
                 elide: Text.ElideRight
-                color: row.source.lost ? Theme.warning : Theme.softText
+                color: row.source.lost || row.changed ? Theme.warning : Theme.softText
                 font.pixelSize: 15
             }
         }
@@ -63,6 +74,22 @@ ListRow {
             horizontalAlignment: Text.AlignRight
             color: Theme.softText
             font.pixelSize: 15
+        }
+
+        Rectangle {
+            visible: row.changed
+            implicitWidth: 22
+            implicitHeight: 22
+            radius: 11
+            color: Theme.warning
+
+            Text {
+                anchors.centerIn: parent
+                text: "!"
+                color: Theme.warningText
+                font.pixelSize: 17
+                font.bold: true
+            }
         }
     }
 }

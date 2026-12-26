@@ -78,6 +78,17 @@ void Agent::setWeakWifi(bool weak) {
   UpdatePause();
 }
 
+void Agent::setBatteryRemoved(bool removed) {
+  if (!removed) {
+    // Nothing is left of the old connections and of the old signal.
+    const QList<QTcpSocket*> clients = clients_;
+    for (QTcpSocket* client : clients) client->abort();
+    device_->Restart();
+  }
+  battery_removed_ = removed;
+  UpdatePause();
+}
+
 bool Agent::Listen(quint16 port) {
   // DontShareAddress: the next copy must not take the same port.
   if (udp_.bind(QHostAddress::AnyIPv4, port, QUdpSocket::DontShareAddress) &&
@@ -91,7 +102,7 @@ bool Agent::Listen(quint16 port) {
 void Agent::AnswerQuestions() {
   while (udp_.hasPendingDatagrams()) {
     const QNetworkDatagram packet = udp_.receiveDatagram();
-    if (wifi_lost_) continue;
+    if (silent()) continue;
     const QJsonObject question =
         QJsonDocument::fromJson(packet.data()).object();
     if (question["type"].toString() != "who is there") continue;
@@ -113,7 +124,7 @@ void Agent::OnConnection() {
     connect(silence, &QTimer::timeout, client, &QTcpSocket::abort);
     silence->start(kSilenceLimit);
     const auto read = [this, client, silence] {
-      while (!wifi_lost_ && client->canReadLine()) {
+      while (!silent() && client->canReadLine()) {
         OnMessage(client, ReadMessage(client));
         silence->start();
       }
@@ -151,7 +162,7 @@ void Agent::OnMessage(QTcpSocket* client, const QJsonObject& message) {
 }
 
 void Agent::Send(QTcpSocket* client, const QJsonObject& message) const {
-  if (!wifi_lost_) WriteMessage(client, message);
+  if (!silent()) WriteMessage(client, message);
 }
 
 void Agent::SendDevices(QTcpSocket* client) const {
@@ -172,7 +183,7 @@ void Agent::OnWeakTimer() {
       QRandomGenerator::global()->bounded(kShortestBreak, kLongestBreak));
 }
 
-void Agent::UpdatePause() { device_->SetPaused(wifi_lost_ || weak_break_); }
+void Agent::UpdatePause() { device_->SetPaused(silent() || weak_break_); }
 
 void Agent::UpdateAddresses() {
   QVariantList addresses;

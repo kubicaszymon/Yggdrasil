@@ -19,6 +19,14 @@ QStringList Electrodes() {
           "Pz",  "P4",  "T6", "O1", "O2", "A1", "A2", "AFz/GND"};
 }
 
+// Like after a change of the cap: two are missing and one is new.
+QStringList OtherElectrodes() {
+  QStringList electrodes = Electrodes();
+  electrodes.removeAll("Cz");
+  electrodes.removeAll("Pz");
+  return electrodes << "Aux1";
+}
+
 }  // namespace
 
 Device::Device(const QString& name, const QString& source_id, QObject* parent)
@@ -68,6 +76,7 @@ QJsonObject Device::Describe() const {
       {"type", "EEG"},
       {"kind", "EEG amplifier"},
       {"state", state_},
+      {"stoppedByUser", stopped_by_user_},
       {"settings", QJsonArray{rate_setting, channels_setting}}};
   // Acquisition finds the stream by it.
   if (state_ == "streaming") description["source_id"] = source_id_;
@@ -76,6 +85,7 @@ QJsonObject Device::Describe() const {
 
 QString Device::Start(const QJsonObject& values) {
   if (state_ != "ready") return "Already started";
+  if (refusing_) return "The amplifier does not answer";
   if (!Rates().contains(values["rate"])) return "Wrong sampling rate";
   const QJsonArray wanted = values["channels"].toArray();
   if (wanted.isEmpty()) return "Choose at least one channel";
@@ -86,6 +96,11 @@ QString Device::Start(const QJsonObject& values) {
 
   rate_ = values["rate"].toInt();
   channels_ = channels;
+  if (other_electrodes_) {
+    rate_ = rate_ == 500 ? 1000 : 500;
+    channels_ = OtherElectrodes();
+  }
+  stopped_by_user_ = false;
   SetState("starting");
   // SendSignal() reads them in the same order.
   sender_.start(
@@ -96,8 +111,14 @@ QString Device::Start(const QJsonObject& values) {
 }
 
 void Device::Stop() {
+  stopped_by_user_ = true;
   // The device is ready when the process has really ended.
   sender_.kill();
+}
+
+void Device::Restart() {
+  sender_.kill();
+  sender_.waitForFinished();
 }
 
 void Device::SetPaused(bool paused) {

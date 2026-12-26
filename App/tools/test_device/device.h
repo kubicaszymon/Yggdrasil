@@ -42,9 +42,16 @@ class Device : public QObject {
   QJsonObject Describe() const;
   // Returns the reason when these values are refused, otherwise nothing.
   QString Start(const QJsonObject& values);
+  // A user wants it, so nobody should start the device again by itself.
   void Stop();
+  // The battery is back, so the device starts anew and is ready.
+  void Restart();
   // Pauses the second copy, so its signal comes later.
   void SetPaused(bool paused);
+
+  // From the next start it works with another rate and other electrodes.
+  Q_INVOKABLE void setOtherElectrodes(bool on) { other_electrodes_ = on; }
+  Q_INVOKABLE void setRefusing(bool on) { refusing_ = on; }
 
  signals:
   void changed();
@@ -59,7 +66,10 @@ class Device : public QObject {
   int rate_ = 1000;
   QStringList channels_;
   QProcess sender_;
+  bool stopped_by_user_ = false;
   bool paused_ = false;
+  bool other_electrodes_ = false;
+  bool refusing_ = false;
 };
 
 }  // namespace yggdrasil

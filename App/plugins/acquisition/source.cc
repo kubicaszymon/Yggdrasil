@@ -3,10 +3,21 @@
 #include <QDebug>
 #include <QJsonArray>
 #include <QJsonValue>
+#include <QSet>
+#include <algorithm>
 #include <chrono>
 
 namespace yggdrasil {
 namespace {
+
+// A device that works for so long can be started again without a pause.
+constexpr int kGoodWork = 60;
+
+// Seconds before a device is started by itself: at once, after 1, 2, 4 ... 60 s
+int StartDelay(int tries) {
+  if (tries == 0) return 0;
+  return tries > 6 ? 60 : 1 << (tries - 1);
+}
 
 // For example "12 s", "3 min 20 s" or "2 days 4 h 12 min"
 QString TimeText(qint64 seconds) {
@@ -26,6 +37,16 @@ QString RateText(double rate) {
   return rate == 0 ? "Irregular" : QString::number(rate) + " Hz";
 }
 
+// The names that the window shows, a channel can have none.
+QStringList ShownNames(QStringList names) {
+  names.removeAll("");
+  return names;
+}
+
+QSet<QString> ToSet(const QStringList& names) {
+  return QSet<QString>(names.begin(), names.end());
+}
+
 }  // namespace
 
 Source::Source(const QJsonObject& description, const QHostAddress& address,
@@ -41,6 +62,13 @@ Source::Source(const QJsonObject& description, const QHostAddress& address,
       source_id_(description["source_id"].toString()) {
   lost_timer_.setSingleShot(true);
   connect(&lost_timer_, &QTimer::timeout, this, &Source::OnChange);
+  start_timer_.setSingleShot(true);
+  connect(&start_timer_, &QTimer::timeout, this, [this] {
+    // Much can change during the pause.
+    if (!needs_start()) return;
+    ++tries_;
+    RequestStart();
+  });
   for (const QJsonValue& value : description["settings"].toArray()) {
     const QJsonObject setting = value.toObject();
     const QString kind = setting["kind"].toString();
@@ -64,7 +92,10 @@ Source::Source(const LslAnswer& stream, const QHostAddress& address,
                          {"kind", "LSL stream"},
                          {"state", "streaming"}},
              address, parent) {
-  SetStream(stream);
+  uid_ = stream.uid;
+  source_id_ = stream.source_id;
+  stream_.rate = stream.rate;
+  stream_.channel_count = stream.channel_count;
 }
 
 QString Source::address() const {
@@ -73,13 +104,19 @@ QString Source::address() const {
 }
 
 QString Source::state_name() const {
-  if (lost()) return "Lost, searching";
+  if (lost_) {
+    if (!refusal_.isEmpty()) return "Lost, start refused";
+    const bool silent = receiver_ != nullptr && receiver_->silent();
+    const bool starting = contact_ && started() && !silent;
+    return starting || needs_start() ? "Lost, starting" : "Lost, searching";
+  }
   // Only the agent knows when the device has stopped.
   if (started() && waiting_) return "Stopping";
   if (state_ == "streaming" && !receiving()) {
     if (in_use()) return "Starting";
     return has_agent_ ? "Streaming, not connected" : "Ready";
   }
+  if (state_ == "streaming" && !warning_.isEmpty()) return "Streaming, changed";
   return state_.left(1).toUpper() + state_.mid(1);
 }
 
@@ -94,36 +131,48 @@ QString Source::streaming_time() const {
   return TimeText(receiver_->seconds());
 }
 
-bool Source::lost() const {
-  if (!in_use() || receiving() || waiting_) return false;
-  return !contact_ || (receiver_ != nullptr && receiver_->silent());
+QString Source::lost_time() const {
+  return lost_ ? TimeText(lost_time_.elapsed() / 1000) : "";
 }
 
-QString Source::lost_time() const {
-  return lost() ? TimeText(lost_time_.elapsed() / 1000) : "";
+QString Source::lost_hint() const {
+  if (stopping_) return "It will be stopped when it comes back.";
+  if (!refusal_.isEmpty()) return "Acquisition keeps trying to start it.";
+  if (started_here_) {
+    return "It will start again with the same settings when it comes back.";
+  }
+  return "It will be connected again when it comes back.";
 }
 
 bool Source::can_start() const {
-  return has_agent_ && contact_ && state_ == "ready" && !waiting_;
+  return has_agent_ && contact_ && state_ == "ready" && !waiting_ && !lost_;
 }
 
 bool Source::can_stop() const {
-  return has_agent_ && contact_ && started() && !waiting_ && !lost();
+  return has_agent_ && contact_ && started() && !waiting_ && !lost_;
 }
 
 bool Source::can_connect() const {
-  return state_ == "streaming" && !started_here_ && !lost();
+  return state_ == "streaming" && !started_here_ && !lost_;
 }
 
 void Source::set_connected(bool connected) {
+  // Somebody else has started it, so its settings are not known before.
+  if (connected) ExpectSettings();
   connected_ = connected;
   UpdateReceiver();
   OnChange();
   if (!contact_ && !in_use()) emit abandoned();
 }
 
-QStringList Source::channel_names() const {
-  return receiver_ != nullptr ? receiver_->channel_names() : QStringList();
+QString Source::rate() const { return RateText(stream_.rate); }
+
+QStringList Source::channel_names() const { return ShownNames(stream_.names); }
+
+QString Source::old_rate() const { return RateText(old_stream().rate); }
+
+QStringList Source::old_channel_names() const {
+  return ShownNames(old_stream().names);
 }
 
 void Source::Update(const QJsonObject& description,
@@ -134,13 +183,29 @@ void Source::Update(const QJsonObject& description,
   const bool same =
       state == state_ && source_id == source_id_ && address == address_;
   if (!same || !contact_) {
+    const bool returned = !contact_;
+    // Its old data has ended. When somebody here wants it, it is lost until the
+    // new data comes.
+    lost_ = lost_ || state_ == "streaming";
+    if (returned ||
+        (receiver_ != nullptr && receiver_->seconds() >= kGoodWork)) {
+      tries_ = 0;
+    }
     state_ = state;
     source_id_ = source_id;
     address_ = address;
-    waiting_ = false;
     refusal_.clear();
-    if (!started()) started_here_ = connected_ = false;
+    if (!started()) {
+      const bool stopped = stopping_ || description["stoppedByUser"].toBool();
+      // A device that has not worked here after Start is not started again.
+      if (stopped || !lost_) started_here_ = connected_ = false;
+      stopping_ = false;
+    }
+    waiting_ = stopping_;
     OnContact(same);
+    // Nobody knows if the first Stop has arrived.
+    if (returned && stopping_) emit stopRequested();
+    if (needs_start()) StartLater();
   }
   // Before Start the user chooses the settings, after it only the device knows
   // them, because another computer could have started it.
@@ -157,7 +222,7 @@ void Source::Update(const QJsonObject& description,
 void Source::Update(const LslAnswer& stream, const QHostAddress& address) {
   const bool same = stream.uid == uid_ && address == address_;
   if (same && contact_) return;
-  SetStream(stream);
+  uid_ = stream.uid;
   address_ = address;
   OnContact(same);
 }
@@ -167,49 +232,80 @@ void Source::LoseContact() {
   contact_ = false;
   // The answer will not come any more.
   waiting_ = false;
+  refusal_.clear();
   OnChange();
 }
 
 void Source::Refuse(const QString& reason) {
-  started_here_ = false;
-  UpdateReceiver();
   // When another computer was faster, its Start is already visible here and the
   // reason is not needed.
-  if (waiting_) refusal_ = reason;
-  waiting_ = false;
+  if (tries_ > 0) {
+    // The user has not clicked Start now, so the data is still wanted.
+    if (needs_start()) {
+      refusal_ = reason;
+      StartLater();
+    }
+  } else {
+    started_here_ = false;
+    UpdateReceiver();
+    if (waiting_) refusal_ = reason;
+    waiting_ = false;
+  }
   OnChange();
 }
 
 void Source::start() {
   if (!can_start()) return;
-  QJsonObject values;
-  for (const Setting* setting : settings_) {
-    values.insert(setting->id(), setting->value());
-  }
+  ExpectSettings();
   waiting_ = true;
   started_here_ = true;
+  tries_ = 0;
   refusal_.clear();
   OnChange();
-  emit startRequested(values);
+  RequestStart();
 }
 
 void Source::stop() {
   if (!can_stop()) return;
   waiting_ = true;
+  stopping_ = true;
   OnChange();
   emit stopRequested();
 }
 
 void Source::stopSearching() {
   started_here_ = false;
+  stopping_ = false;
+  refusal_.clear();
   set_connected(false);
 }
 
-void Source::SetStream(const LslAnswer& stream) {
-  uid_ = stream.uid;
-  source_id_ = stream.source_id;
-  rate_ = RateText(stream.rate);
-  channel_count_ = stream.channel_count;
+void Source::acceptSettings() {
+  ExpectSettings();
+  if (has_agent_) {
+    // Its settings can be newer than its last data, so the next data counts.
+    expected_stream_.reset();
+  } else {
+    expected_stream_ = stream_;
+  }
+  warning_.clear();
+  OnChange();
+}
+
+void Source::ExpectSettings() {
+  for (Setting* setting : settings_) setting->Expect();
+}
+
+void Source::RequestStart() {
+  QJsonObject values;
+  for (const Setting* setting : settings_) {
+    values.insert(setting->id(), setting->expected_value());
+  }
+  emit startRequested(values);
+}
+
+void Source::StartLater() {
+  start_timer_.start(std::chrono::seconds(StartDelay(tries_)));
 }
 
 void Source::OnContact(bool same_stream) {
@@ -233,8 +329,47 @@ void Source::UpdateReceiver() {
   connect(receiver_.get(), &StreamReceiver::ended, this, &Source::streamEnded);
 }
 
+void Source::UpdateWarning() {
+  if (!in_use()) {
+    stream_.names.clear();
+    expected_stream_.reset();
+    warning_.clear();
+  }
+  // Only the data shows what the source really does.
+  if (!receiving()) return;
+
+  stream_ = receiver_->description();
+  const bool same_settings =
+      std::none_of(settings_.begin(), settings_.end(),
+                   [](const Setting* setting) { return setting->changed(); });
+  if (same_settings && !expected_stream_) expected_stream_ = stream_;
+  warning_hint_.clear();
+  if (same_settings && stream_ == expected_stream_) {
+    if (!warning_.isEmpty()) {
+      warning_ = "It had different settings for some time";
+    }
+    return;
+  }
+  warning_ = expected_stream_ ? "It came back with different settings"
+                              : "It started with different settings";
+  // The window shows the settings of a device and these three of an LSL stream.
+  const bool shown =
+      has_agent_
+          ? !same_settings
+          : rate() != old_rate() || channel_count() != old_channel_count() ||
+                ToSet(channel_names()) != ToSet(old_channel_names());
+  if (!shown) {
+    warning_hint_ =
+        "The difference is not shown here. It can be a unit or the order of "
+        "the channels.";
+  }
+}
+
 void Source::OnChange() {
-  if (lost()) {
+  const bool broken =
+      !contact_ || (receiver_ != nullptr && receiver_->silent());
+  lost_ = in_use() && !waiting_ && !receiving() && (lost_ || broken);
+  if (lost_) {
     if (!lost_time_.isValid()) lost_time_.start();
     // Until the next full second
     lost_timer_.start(1000 - lost_time_.elapsed() % 1000);
@@ -242,6 +377,7 @@ void Source::OnChange() {
     lost_time_.invalidate();
     lost_timer_.stop();
   }
+  UpdateWarning();
   emit changed();
 }
 

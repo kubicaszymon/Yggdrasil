@@ -26,14 +26,6 @@ Setting::Setting(const QJsonObject& description, QObject* parent)
   set_value(description["value"]);
 }
 
-QJsonValue Setting::value() const {
-  QJsonArray chosen;
-  for (qsizetype i = 0; i < chosen_.size(); ++i) {
-    if (chosen_[i]) chosen.append(raw_options_[i]);
-  }
-  return many_ ? QJsonValue(chosen) : chosen.at(0);
-}
-
 void Setting::set_value(const QJsonValue& value) {
   const QJsonArray wanted = many_ ? value.toArray() : QJsonArray{value};
   QList<bool> chosen;
@@ -43,6 +35,19 @@ void Setting::set_value(const QJsonValue& value) {
   if (chosen == chosen_) return;
   chosen_ = chosen;
   emit chosenChanged();
+}
+
+void Setting::Expect() {
+  expected_ = chosen_;
+  emit expectedChanged();
+}
+
+QJsonValue Setting::expected_value() const {
+  QJsonArray options;
+  for (qsizetype i = 0; i < expected_.size(); ++i) {
+    if (expected_[i]) options.append(raw_options_[i]);
+  }
+  return many_ ? QJsonValue(options) : options.at(0);
 }
 
 void Setting::click(int option) {

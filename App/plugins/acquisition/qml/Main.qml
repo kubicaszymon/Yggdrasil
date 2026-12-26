@@ -71,7 +71,7 @@ Window {
     Tray {
         id: tray
 
-        alert: window.sources.anyLost
+        alert: window.sources.alert
         onClicked: showWindow(window)
     }
 

@@ -16,6 +16,20 @@
 
 namespace yggdrasil {
 
+// What a stream says about its data
+struct StreamDescription {
+  // Samples per second, 0 when they come at uneven times
+  double rate = 0;
+  int channel_count = 0;
+  lsl::channel_format_t format = lsl::cf_undefined;
+  // One text for every channel, but some streams do not tell them
+  QStringList names;
+  QStringList units;
+  QStringList types;
+};
+
+bool operator==(const StreamDescription& a, const StreamDescription& b);
+
 // Finds one LSL stream and receives its samples. When the connection ends, it
 // looks for the stream again.
 class StreamReceiver : public QObject {
@@ -36,8 +50,8 @@ class StreamReceiver : public QObject {
   // Whole seconds from the first sample to the last one, for a rare stream
   // from the connection until now
   qint64 seconds() const { return seconds_; }
-  // Empty when the stream does not tell them
-  QStringList channel_names() const { return channel_names_; }
+  // Only when receiving
+  const StreamDescription& description() const { return *description_; }
 
   // The computer answers again after a break of this length. The old
   // connection can go on by itself, otherwise a new one is made.
@@ -66,9 +80,8 @@ class StreamReceiver : public QObject {
   QString uid_;
   // After a break the old connection has this time to go on
   QTimer renewal_timer_;
-  // Empty until the full description is read
-  std::optional<lsl::stream_info> description_;
-  QStringList channel_names_;
+  // Empty until it is read, always before the first sample
+  std::optional<StreamDescription> description_;
   QTimer sample_timer_;
   QTimer silence_;
   // Valid when receiving

@@ -11,6 +11,7 @@
 #include <QTimer>
 #include <QtQmlIntegration>
 #include <memory>
+#include <optional>
 
 #include "plugins/acquisition/lsl_messages.h"
 #include "plugins/acquisition/setting.h"
@@ -40,10 +41,16 @@ class Source : public QObject {
   Q_PROPERTY(bool receiving READ receiving NOTIFY changed)
   // For how long the data comes, e.g. "12 s", empty when it does not
   Q_PROPERTY(QString streamingTime READ streaming_time NOTIFY changed)
-  // The data should come, but it does not
+  // The data should come, but it does not. It is lost until the data is back.
   Q_PROPERTY(bool lost READ lost NOTIFY changed)
   // For how long it is lost, e.g. "12 s", empty when it is not
   Q_PROPERTY(QString lostTime READ lost_time NOTIFY changed)
+  // For the user, what happens when a lost source comes back
+  Q_PROPERTY(QString lostHint READ lost_hint NOTIFY changed)
+  // For the user, the data is not as expected. It stays until acceptSettings().
+  Q_PROPERTY(QString warning READ warning NOTIFY changed)
+  // More about it, when the values in the window do not explain it
+  Q_PROPERTY(QString warningHint READ warning_hint NOTIFY changed)
   // The device has started or is lost, so its settings cannot be changed. An
   // LSL stream works all the time.
   Q_PROPERTY(bool working READ working NOTIFY changed)
@@ -60,6 +67,10 @@ class Source : public QObject {
   Q_PROPERTY(int channelCount READ channel_count NOTIFY changed)
   // Known when the data comes, but some streams do not tell them
   Q_PROPERTY(QStringList channelNames READ channel_names NOTIFY changed)
+  // The same three as they were before a warning
+  Q_PROPERTY(QString oldRate READ old_rate NOTIFY changed)
+  Q_PROPERTY(int oldChannelCount READ old_channel_count NOTIFY changed)
+  Q_PROPERTY(QStringList oldChannelNames READ old_channel_names NOTIFY changed)
 
  public:
   // A device, its description comes from the message "devices". The address is
@@ -78,18 +89,24 @@ class Source : public QObject {
   QString state_name() const;
   bool receiving() const;
   QString streaming_time() const;
-  bool lost() const;
+  bool lost() const { return lost_; }
   QString lost_time() const;
-  bool working() const { return started() || lost(); }
+  QString lost_hint() const;
+  QString warning() const { return warning_; }
+  QString warning_hint() const { return warning_hint_; }
+  bool working() const { return started() || lost_; }
   bool can_start() const;
   bool can_stop() const;
   QString refusal() const { return refusal_; }
   bool can_connect() const;
   bool connected() const { return connected_; }
   void set_connected(bool connected);
-  QString rate() const { return rate_; }
-  int channel_count() const { return channel_count_; }
+  QString rate() const;
+  int channel_count() const { return stream_.channel_count; }
   QStringList channel_names() const;
+  QString old_rate() const;
+  int old_channel_count() const { return old_stream().channel_count; }
+  QStringList old_channel_names() const;
   // The name of its LSL stream, empty when it does not stream
   QString source_id() const { return source_id_; }
   // Somebody here wants its data.
@@ -110,6 +127,8 @@ class Source : public QObject {
   Q_INVOKABLE void stop();
   // The data of a lost source is not wanted any more.
   Q_INVOKABLE void stopSearching();
+  // The user has read the warning. What there is now is expected from now on.
+  Q_INVOKABLE void acceptSettings();
 
  signals:
   void changed();
@@ -123,11 +142,25 @@ class Source : public QObject {
 
  private:
   bool started() const { return state_ == "starting" || state_ == "streaming"; }
-  void SetStream(const LslAnswer& stream);
+  // The device has ended by itself, so it is started again from here.
+  bool needs_start() const {
+    return lost_ && contact_ && started_here_ && state_ == "ready";
+  }
+  StreamDescription old_stream() const {
+    return expected_stream_.value_or(stream_);
+  }
+  // The source should work with the settings that it has now.
+  void ExpectSettings();
+  // Asks the agent for a start with the expected settings.
+  void RequestStart();
+  // The same after a pause, when it was tried before.
+  void StartLater();
   // There is contact again or the stream is another one.
   void OnContact(bool same_stream);
   // Receives the stream only when somebody here wants it.
   void UpdateReceiver();
+  // Compares the data with what is expected.
+  void UpdateWarning();
   // Every change ends with this. It also counts the time without data.
   void OnChange();
 
@@ -138,19 +171,31 @@ class Source : public QObject {
   const bool has_agent_;
   // Empty for a device, because every start gives it a new one
   QString uid_;
-  QString rate_;
-  int channel_count_ = 0;
+  // Of the last data. Before the first one only the rate and the number of
+  // channels of an LSL stream are known.
+  StreamDescription stream_;
+  // Empty until the first data that is as expected
+  std::optional<StreamDescription> expected_stream_;
+  QString warning_;
+  QString warning_hint_;
   QList<Setting*> settings_;
   // In the words of the agent, e.g. "ready" or "streaming"
   QString state_;
   QString source_id_;
   // True after Start and Stop, until the agent answers
   bool waiting_ = false;
+  // The user has clicked Stop and the device has not stopped yet.
+  bool stopping_ = false;
   QString refusal_;
   // Its data comes after a Start here or when the user has connected it.
   bool started_here_ = false;
   bool connected_ = false;
   bool contact_ = true;
+  // How many times the device was started by itself since the last Start of the
+  // user, a return of the contact or a minute of work
+  int tries_ = 0;
+  QTimer start_timer_;
+  bool lost_ = false;
   // Valid when lost
   QElapsedTimer lost_time_;
   QTimer lost_timer_;

@@ -3,6 +3,7 @@
 #include <QNetworkDatagram>
 #include <QRegularExpression>
 #include <algorithm>
+#include <tuple>
 #include <utility>
 
 #include "common/messages.h"
@@ -48,18 +49,27 @@ std::unique_ptr<lsl::stream_inlet> MakeInlet(QString description,
   return inlet;
 }
 
-QStringList ChannelNames(lsl::stream_info description) {
-  QStringList names;
-  lsl::xml_element channel =
-      description.desc().child("channels").child("channel");
+StreamDescription ReadDescription(lsl::stream_info info) {
+  StreamDescription description;
+  description.rate = info.nominal_srate();
+  description.channel_count = info.channel_count();
+  description.format = info.channel_format();
+  lsl::xml_element channel = info.desc().child("channels").child("channel");
   for (; !channel.empty(); channel = channel.next_sibling("channel")) {
-    const QString name = QString::fromUtf8(channel.child_value("label"));
-    if (!name.isEmpty()) names.append(name);
+    description.names += QString::fromUtf8(channel.child_value("label"));
+    description.units += QString::fromUtf8(channel.child_value("unit"));
+    description.types += QString::fromUtf8(channel.child_value("type"));
   }
-  return names;
+  return description;
 }
 
 }  // namespace
+
+bool operator==(const StreamDescription& a, const StreamDescription& b) {
+  return std::tie(a.rate, a.channel_count, a.format, a.names, a.units,
+                  a.types) ==
+         std::tie(b.rate, b.channel_count, b.format, b.names, b.units, b.types);
+}
 
 StreamReceiver::StreamReceiver(const QString& id, const QHostAddress& address)
     : id_(id), address_(address) {
@@ -82,7 +92,7 @@ StreamReceiver::StreamReceiver(const QString& id, const QHostAddress& address)
 
 bool StreamReceiver::rare() const {
   // The rate of events is 0.
-  return description_ && description_->nominal_srate() < 1;
+  return description_ && description_->rate < 1;
 }
 
 void StreamReceiver::CheckConnection(std::chrono::milliseconds break_time) {
@@ -123,6 +133,7 @@ void StreamReceiver::ReadAnswers() {
     inlet_ = std::move(inlet);
     uid_ = answer->uid;
     description_.reset();
+    time_.invalidate();
     question_timer_.stop();
     renewal_timer_.stop();
     sample_timer_.start(kSampleInterval);
@@ -133,10 +144,7 @@ void StreamReceiver::TakeSamples() {
   try {
     // Zero seconds, because waiting would stop the window.
     inlet_->open_stream(0);
-    if (!description_) {
-      description_ = inlet_->info(0);
-      channel_names_ = ChannelNames(*description_);
-    }
+    if (!description_) description_ = ReadDescription(inlet_->info(0));
   } catch (const lsl::timeout_error&) {
     return;  // Still connecting
   } catch (const lsl::lost_error&) {
