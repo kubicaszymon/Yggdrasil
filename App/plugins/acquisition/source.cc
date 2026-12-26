@@ -108,6 +108,7 @@ QString Source::state_name() const {
   if (lost_) {
     if (!refusal_.isEmpty()) return "Lost, start refused";
     if (no_data()) return "No data";
+    if (can_start()) return "Lost, ready";
     if (contact_ && (started() || needs_start())) return "Lost, starting";
     // Another computer has to start a device that is only connected here.
     if (!contact_ || state_ == "ready") return "Lost, searching";
@@ -156,6 +157,12 @@ QString Source::lost_hint() const {
   }
   if (stopping_) return "It will be stopped when it comes back.";
   if (!refusal_.isEmpty()) return "Acquisition keeps trying to start it.";
+  if (can_start()) {
+    return "Click Start to start it again with the same settings.";
+  }
+  if (started_here_ && !start_again_) {
+    return "It will wait for Start when it comes back.";
+  }
   if (started_here_) {
     return "It will start again with the same settings when it comes back.";
   }
@@ -163,7 +170,10 @@ QString Source::lost_hint() const {
 }
 
 bool Source::can_start() const {
-  return has_agent_ && contact_ && state_ == "ready" && !waiting_ && !lost_;
+  // A lost device is started by itself or by the computer that has started it.
+  const bool waits_for_user = !lost_ || (started_here_ && !start_again_);
+  return has_agent_ && contact_ && state_ == "ready" && !waiting_ &&
+         waits_for_user;
 }
 
 bool Source::can_stop() const {
@@ -203,6 +213,7 @@ void Source::Update(const QJsonObject& description,
       state == state_ && source_id == source_id_ && address == address_;
   if (!same || !contact_) {
     const bool returned = !contact_;
+    const bool was_started = started();
     // Its old data has ended. When somebody here wants it, it is lost until the
     // new data comes.
     lost_ = lost_ || state_ == "streaming";
@@ -222,8 +233,9 @@ void Source::Update(const QJsonObject& description,
     }
     waiting_ = stopping_;
     OnContact(same);
-    // Nobody knows if the first Stop has arrived.
-    if (returned && stopping_) emit stopRequested();
+    // Nobody knows if an earlier Stop has arrived. Before the start of the
+    // device it was not sent at all.
+    if (stopping_ && (returned || !was_started)) emit stopRequested();
     if (needs_start()) StartLater();
   }
   // It can change when the state stays the same.
@@ -265,7 +277,7 @@ void Source::LoseContact() {
 void Source::Refuse(const QString& reason) {
   // When another computer was faster, its Start is already visible here and the
   // reason is not needed.
-  if (tries_ > 0) {
+  if (tries_ > 0 && !stopping_) {
     // The user has not clicked Start now, so the data is still wanted.
     if (needs_start()) {
       refusal_ = reason;
@@ -280,9 +292,17 @@ void Source::Refuse(const QString& reason) {
   OnChange();
 }
 
+void Source::set_start_again(bool start_again) {
+  start_again_ = start_again;
+  if (lost_) refusal_.clear();
+  if (needs_start()) start_timer_.start(0);
+  OnChange();
+}
+
 void Source::start() {
   if (!can_start()) return;
-  ExpectSettings();
+  // A lost device gets the same settings as before.
+  if (!lost_) ExpectSettings();
   waiting_ = true;
   started_here_ = true;
   tries_ = 0;
@@ -292,11 +312,16 @@ void Source::start() {
 }
 
 void Source::stop() {
-  if (!can_stop()) return;
-  waiting_ = true;
+  if (contact_ && !started() && !start_sent()) {
+    // It does not work, so there is no answer to wait for.
+    stopSearching();
+    return;
+  }
   stopping_ = true;
+  waiting_ = contact_;
   OnChange();
-  emit stopRequested();
+  // Otherwise Update() sends it later.
+  if (contact_ && started()) emit stopRequested();
 }
 
 void Source::stopSearching() {

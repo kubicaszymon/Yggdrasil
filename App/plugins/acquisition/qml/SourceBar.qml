@@ -4,13 +4,19 @@ import QtQuick
 import QtQuick.Layouts
 import Yggdrasil.Ui
 
-// Left side of the window, the list of sources or the page "Add address"
+// Left side of the window, the list of sources or a page in its place
 Item {
     id: bar
 
+    enum Page {
+        List,
+        Address,
+        Settings
+    }
+
     required property SourceFinder sources
     property Source chosen: null
-    property bool addingAddress: false
+    property int page: SourceBar.List
     // True in a window without the right side, the list says itself that it is empty
     required property bool alone
     readonly property bool empty: devices.count + streams.count === 0
@@ -31,7 +37,7 @@ Item {
 
     ColumnLayout {
         anchors.fill: parent
-        visible: !bar.addingAddress
+        visible: bar.page === SourceBar.List
         spacing: 0
 
         RowLayout {
@@ -57,7 +63,13 @@ Item {
             SmallIconButton {
                 text: "Add address"
                 icon.source: "../assets/icons/add.svg"
-                onClicked: bar.addingAddress = true
+                onClicked: bar.page = SourceBar.Address
+            }
+
+            SmallIconButton {
+                text: "Settings"
+                icon.source: "../assets/icons/gear.svg"
+                onClicked: bar.page = SourceBar.Settings
             }
         }
 
@@ -133,15 +145,25 @@ Item {
 
     Loader {
         anchors.fill: parent
-        active: bar.addingAddress
+        active: bar.page === SourceBar.Address
 
         sourceComponent: AddressPage {
             sources: bar.sources
-            onClosed: bar.addingAddress = false
+            onClosed: bar.page = SourceBar.List
             onConnected: source => {
-                bar.addingAddress = false;
+                bar.page = SourceBar.List;
                 bar.sourceClicked(source);
             }
+        }
+    }
+
+    Loader {
+        anchors.fill: parent
+        active: bar.page === SourceBar.Settings
+
+        sourceComponent: SettingsPage {
+            sources: bar.sources
+            onClosed: bar.page = SourceBar.List
         }
     }
 

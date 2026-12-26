@@ -13,6 +13,8 @@ qt_add_executable(acquisition
         setting.h
         setting.cc
         settings_file.h
+        shutdown.h
+        shutdown.cc
         source.h
         source.cc
         source_finder.h
@@ -39,8 +41,11 @@ qt_add_qml_module(acquisition
             qml/Main.qml
             qml/OptionButton.qml
             qml/OptionGrid.qml
+            qml/PageTitle.qml
             qml/ScrollColumn.qml
             qml/SettingSection.qml
+            qml/SettingsPage.qml
+            qml/ShutdownWindow.qml
             qml/SmallIconButton.qml
             qml/SourceBar.qml
             qml/SourceDetails.qml
@@ -52,6 +57,7 @@ qt_add_qml_module(acquisition
             assets/acquisition.ico
             assets/icons/add.svg
             assets/icons/back.svg
+            assets/icons/gear.svg
             assets/icons/head.svg
             assets/icons/put_back.svg
             assets/icons/refresh.svg

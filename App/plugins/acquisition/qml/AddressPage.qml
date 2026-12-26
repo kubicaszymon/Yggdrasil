@@ -39,27 +39,11 @@ ColumnLayout {
         }
     }
 
-    Shortcut {
-        sequence: "Esc"
-        onActivated: page.closed()
-    }
-
-    RowLayout {
+    PageTitle {
         Layout.preferredHeight: 40
         Layout.leftMargin: 4
-        spacing: 2
-
-        SmallIconButton {
-            text: "Back"
-            icon.source: "../assets/icons/back.svg"
-            onClicked: page.closed()
-        }
-
-        Text {
-            text: "Add address"
-            color: Theme.softText
-            font.pixelSize: 15
-        }
+        text: "Add address"
+        onBack: page.closed()
     }
 
     RowLayout {

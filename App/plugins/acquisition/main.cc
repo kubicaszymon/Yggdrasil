@@ -8,6 +8,7 @@
 
 #include "common/core_connection.h"
 #include "common/ui/app_font.h"
+#include "plugins/acquisition/shutdown.h"
 #include "plugins/acquisition/source_finder.h"
 
 int main(int argc, char* argv[]) {
@@ -22,20 +23,21 @@ int main(int argc, char* argv[]) {
   app.styleHints()->setColorScheme(Qt::ColorScheme::Dark);
 
   const yggdrasil::CoreConnection core("acquisition");
-  // quit() would first ask the window, and the window only hides.
-  QObject::connect(&core, &yggdrasil::CoreConnection::shutDownRequested, &app,
-                   [] { QCoreApplication::exit(0); });
 
   // 118 means 1.18
   const int lsl_version = lsl::library_version();
   qInfo("Acquisition: LSL %d.%d", lsl_version / 100, lsl_version % 100);
 
   yggdrasil::SourceFinder sources;
+  yggdrasil::Shutdown shutdown(sources.devices());
+  QObject::connect(&core, &yggdrasil::CoreConnection::shutDownRequested,
+                   &shutdown, &yggdrasil::Shutdown::Start);
 
   yggdrasil::SetAppFont();
 
   QQmlApplicationEngine engine;
-  engine.setInitialProperties({{"sources", QVariant::fromValue(&sources)}});
+  engine.setInitialProperties({{"sources", QVariant::fromValue(&sources)},
+                               {"shutdown", QVariant::fromValue(&shutdown)}});
   engine.loadFromModule("Yggdrasil.Acquisition", "Main");
   if (engine.rootObjects().isEmpty()) return 1;
 

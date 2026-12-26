@@ -7,6 +7,7 @@ Window {
     id: window
 
     required property SourceFinder sources
+    required property Shutdown shutdown
     // Null again when the source disappears
     property Source chosen: null
     property bool noteShown: false
@@ -18,6 +19,7 @@ Window {
     minimumHeight: 300
     title: "Acquisition"
     color: Theme.background
+    contentItem.enabled: !shutdown.running
 
     // Leaves only the list
     function shrink() {
@@ -95,6 +97,7 @@ Window {
         visible: layout.split && window.visible && window.chosen !== null
         title: window.chosen?.name ?? ""
         color: Theme.background
+        contentItem.enabled: !window.shutdown.running
 
         onVisibleChanged: {
             if (visible && !placed)
@@ -107,6 +110,12 @@ Window {
             close.accepted = false;
             window.chosen = null;
         }
+    }
+
+    ShutdownWindow {
+        shutdown: window.shutdown
+        x: bar.Screen.virtualX + (bar.Screen.width - width) / 2
+        y: bar.Screen.virtualY + (bar.Screen.height - height) / 2
     }
 
     SourceBar {
@@ -197,8 +206,8 @@ Window {
 
                 TextButton {
                     text: "Add address"
-                    enabled: !bar.addingAddress
-                    onClicked: bar.addingAddress = true
+                    enabled: bar.page !== SourceBar.Address
+                    onClicked: bar.page = SourceBar.Address
                 }
             }
         }

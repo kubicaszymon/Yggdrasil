@@ -114,6 +114,7 @@ class Source : public QObject {
   QString source_id() const { return source_id_; }
   // Somebody here wants its data.
   bool in_use() const { return started_here_ || connected_; }
+  bool started_here() const { return started_here_; }
   // The agent or the LSL stream answers.
   bool contact() const { return contact_; }
 
@@ -125,8 +126,11 @@ class Source : public QObject {
   void LoseContact();
   // The agent did not start the device.
   void Refuse(const QString& reason);
+  // Without it a lost device waits for the user when it comes back.
+  void set_start_again(bool start_again);
 
   Q_INVOKABLE void start();
+  // Without contact the device is stopped when it comes back.
   Q_INVOKABLE void stop();
   // The data of a lost source is not wanted any more.
   Q_INVOKABLE void stopSearching();
@@ -147,7 +151,13 @@ class Source : public QObject {
   bool started() const { return state_ == "starting" || state_ == "streaming"; }
   // The device has ended by itself, so it is started again from here.
   bool needs_start() const {
-    return lost_ && contact_ && started_here_ && state_ == "ready";
+    return start_again_ && lost_ && contact_ && started_here_ &&
+           state_ == "ready";
+  }
+  // The agent has not answered to the last Start yet.
+  bool start_sent() const {
+    return state_ == "ready" &&
+           (waiting_ || (needs_start() && !start_timer_.isActive()));
   }
   StreamDescription old_stream() const {
     return expected_stream_.value_or(stream_);
@@ -193,6 +203,8 @@ class Source : public QObject {
   bool stopping_ = false;
   // Why the agent refused the last Start
   QString refusal_;
+  // The switch in the settings of the plugin
+  bool start_again_ = true;
   // Its data comes after a Start here or when the user has connected it.
   bool started_here_ = false;
   bool connected_ = false;

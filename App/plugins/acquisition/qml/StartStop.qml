@@ -41,8 +41,11 @@ RowLayout {
     }
 
     TextButton {
-        visible: buttons.hasAgent && !buttons.working
-        enabled: buttons.source?.canStart ?? false
+        readonly property bool canStart: buttons.source?.canStart ?? false
+
+        // A lost device can wait for it too
+        visible: buttons.hasAgent && (!buttons.working || canStart)
+        enabled: canStart
         highlighted: true
         text: "Start"
         onClicked: buttons.source.start()

@@ -34,6 +34,10 @@ class SourceFinder : public QObject {
   // Addresses that every search asks too, also after the next start
   Q_PROPERTY(QStringList addedAddresses READ added_addresses NOTIFY
                  addedAddressesChanged)
+  // A device that was started here and comes back is started again by itself.
+  // Saved for the next start too.
+  Q_PROPERTY(bool startLostDevices READ start_lost_devices WRITE
+                 set_start_lost_devices NOTIFY startLostDevicesChanged)
   // Addresses of everything on both lists that is not lost
   Q_PROPERTY(QStringList connectedAddresses READ connected_addresses NOTIFY
                  connectedAddressesChanged)
@@ -51,6 +55,8 @@ class SourceFinder : public QObject {
     return static_cast<int>(NetworkSearch::kDuration.count());
   }
   QStringList added_addresses() const;
+  bool start_lost_devices() const;
+  void set_start_lost_devices(bool on);
   QStringList connected_addresses() const;
   bool alert() const;
 
@@ -67,6 +73,7 @@ class SourceFinder : public QObject {
  signals:
   void searchingChanged();
   void addedAddressesChanged();
+  void startLostDevicesChanged();
   void connectedAddressesChanged();
   void alertChanged();
   // The device or the stream from connectTo() is on a list.

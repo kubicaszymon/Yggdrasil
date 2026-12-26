@@ -22,7 +22,12 @@ Switch {
         }
 
         Text {
+            width: parent.width - parent.rightPadding
+            // Without the space under the last line
+            height: contentHeight - 3
             text: option.hint
+            wrapMode: Text.Wrap
+            lineHeight: 1.2
             color: Theme.softText
             font.pixelSize: 15
         }
@@ -30,7 +35,8 @@ Switch {
 
     indicator: Rectangle {
         x: option.width - width
-        anchors.verticalCenter: parent?.verticalCenter
+        // Next to the name, also when the hint has more lines
+        y: 7
         width: 44
         height: 24
         radius: 12

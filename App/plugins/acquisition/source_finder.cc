@@ -36,6 +36,16 @@ QStringList SourceFinder::added_addresses() const {
   return addresses;
 }
 
+bool SourceFinder::start_lost_devices() const {
+  return file_.value("startLostDevices", true).toBool();
+}
+
+void SourceFinder::set_start_lost_devices(bool on) {
+  file_.setValue("startLostDevices", on);
+  for (Source* device : devices_.sources()) device->set_start_again(on);
+  emit startLostDevicesChanged();
+}
+
 QStringList SourceFinder::connected_addresses() const {
   QStringList addresses;
   for (const Source* source : Sources()) {
@@ -137,6 +147,7 @@ void SourceFinder::SearchLost() {
 }
 
 void SourceFinder::AddDevice(Source* device) {
+  device->set_start_again(start_lost_devices());
   connect(device, &Source::changed, this, &SourceFinder::RemoveDeviceStreams);
   connect(device, &Source::changed, this, &SourceFinder::OnChange);
   devices_.Add(device);
