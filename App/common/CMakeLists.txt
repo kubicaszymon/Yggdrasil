@@ -8,3 +8,5 @@ add_library(common STATIC
 
 target_include_directories(common PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(common PUBLIC Qt6::Network)
+
+add_subdirectory(ui)

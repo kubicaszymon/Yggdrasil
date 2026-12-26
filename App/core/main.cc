@@ -1,14 +1,18 @@
 #include <QApplication>
-#include <QFont>
 #include <QFontDatabase>
 #include <QIcon>
 #include <QQmlApplicationEngine>
 #include <QString>
 #include <QVariant>
 
+#include "common/ui/app_font.h"
 #include "core/core_settings.h"
 #include "core/plugin_list.h"
 #include "core/plugin_server.h"
+
+#ifdef Q_OS_WIN
+#include <windows.h>
+#endif
 
 namespace {
 
@@ -22,6 +26,11 @@ QString Asset(const QString& name) {
 int main(int argc, char* argv[]) {
   // Shows qDebug() in the console of CLion.
   qputenv("QT_FORCE_STDERR_LOGGING", "1");
+#ifdef Q_OS_WIN
+  // Windows shuts down programs with a higher level first. The plugins have the
+  // usual 0x280, they need time and would end together with the core.
+  SetProcessShutdownParameters(0x27F, 0);
+#endif
 
   // The tray icon needs QApplication, QGuiApplication is not enough.
   QApplication app(argc, argv);
@@ -44,12 +53,9 @@ int main(int argc, char* argv[]) {
   if (!port_free && yggdrasil::PluginServer::ShowOther(port)) return 0;
   settings.set_last_port(port_free ? port : 0);
 
+  yggdrasil::SetAppFont();
+  // Only the name Yggdrasil has its own font.
   QFontDatabase::addApplicationFont(Asset("fonts/Grenze-Bold.ttf"));
-  QFontDatabase::addApplicationFont(Asset("fonts/AlegreyaSans-Bold.ttf"));
-  QFontDatabase::addApplicationFont(Asset("fonts/AlegreyaSans-Regular.ttf"));
-  QFont font("Alegreya Sans");
-  font.setPixelSize(17);
-  app.setFont(font);
 
   QQmlApplicationEngine engine;
   engine.setInitialProperties({{"pluginList", QVariant::fromValue(&plugins)},

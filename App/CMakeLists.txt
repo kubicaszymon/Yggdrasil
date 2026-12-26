@@ -31,6 +31,7 @@ function(deploy_qt target)
                     --no-translations
                     --no-compiler-runtime
                     --qmldir ${CMAKE_CURRENT_SOURCE_DIR}/qml
+                    --qmldir ${PROJECT_SOURCE_DIR}/common/ui/qml
                     $<TARGET_FILE:${target}>
                 VERBATIM
         )
@@ -39,6 +40,9 @@ function(deploy_qt target)
     endif()
 endfunction()
 
+add_subdirectory(third_party)
 add_subdirectory(common)
 add_subdirectory(core)
 add_subdirectory(plugins)
+add_subdirectory(tools/test_device)
+add_subdirectory(tools/test_stream)

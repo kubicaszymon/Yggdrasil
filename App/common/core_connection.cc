@@ -2,6 +2,7 @@
 
 #include <QCoreApplication>
 #include <QHostAddress>
+#include <QMetaMethod>
 #include <QStringList>
 #include <QtLogging>
 
@@ -17,7 +18,8 @@ namespace yggdrasil {
 
 namespace {
 
-// The core starts a plugin with "--core-port 45700 --started-by-core".
+// The core starts a plugin with "--core-port 45700 --started-by-core", and with
+// "--restarted" when it starts it again by itself.
 quint16 CorePort() {
   const QStringList arguments = QCoreApplication::arguments();
   const auto index = arguments.indexOf("--core-port");
@@ -60,6 +62,10 @@ CoreConnection::CoreConnection(const QString& id, QObject* parent)
   OnTimer();
 }
 
+bool CoreConnection::restarted() const {
+  return QCoreApplication::arguments().contains("--restarted");
+}
+
 void CoreConnection::OnTimer() {
   if (socket_.state() == QTcpSocket::ConnectedState) {
     WriteMessage(&socket_, {{"type", "alive"}});
@@ -73,11 +79,17 @@ void CoreConnection::ReadMessages() {
     const QJsonObject message = ReadMessage(&socket_);
     const QString type = message["type"].toString();
     if (type == "shut down") {
-      // First closes the windows like a click on X, so they can save data.
-      QCoreApplication::quit();
+      if (isSignalConnected(
+              QMetaMethod::fromSignal(&CoreConnection::shutDownRequested))) {
+        emit shutDownRequested();
+      } else {
+        // First closes the windows like a click on X, so they can save data.
+        QCoreApplication::quit();
+      }
     } else if (type == "refused") {
       qCritical("The core refused this plugin: %s",
                 qUtf8Printable(message["reason"].toString()));
+      refused_ = true;
       QCoreApplication::exit(1);
     }
   }

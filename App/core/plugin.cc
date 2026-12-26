@@ -5,6 +5,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QStandardPaths>
+#include <QStringList>
 #include <chrono>
 
 #include "common/messages.h"
@@ -143,8 +144,10 @@ void Plugin::Launch() {
     return;
   }
   SetStatus(Starting);
-  process_.start(program, {"--core-port", QString::number(core_port_),
-                           "--started-by-core"});
+  QStringList arguments{"--core-port", QString::number(core_port_),
+                        "--started-by-core"};
+  if (restarts_ > 0) arguments.append("--restarted");
+  process_.start(program, arguments);
 }
 
 void Plugin::Kill() {

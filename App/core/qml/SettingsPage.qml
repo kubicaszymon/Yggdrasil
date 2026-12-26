@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import Yggdrasil.Ui
 
 // Settings of the core
 ColumnLayout {

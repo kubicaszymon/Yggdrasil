@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import Yggdrasil.Ui
 
 // Title of a page and the buttons next to it
 Item {
@@ -35,8 +36,9 @@ Item {
             textFormat: Text.PlainText
             elide: Text.ElideRight
             color: Theme.text
-            font.family: "Grenze"
-            font.pixelSize: 26
+            // Only the name of the program has its own font
+            font.family: header.mainPage ? "Grenze" : Application.font.family
+            font.pixelSize: header.mainPage ? 26 : 24
             font.bold: true
         }
 
