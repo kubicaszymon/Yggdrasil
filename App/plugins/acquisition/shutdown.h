@@ -35,6 +35,9 @@ class Shutdown : public QObject {
   QStringList devices() const;
 
   void Start();
+  // For the shutdown of Windows: waits here for the answers, but only a moment
+  // and without the question.
+  void StopAndWait();
   Q_INVOKABLE void tryAgain();
 
  signals:
@@ -43,6 +46,9 @@ class Shutdown : public QObject {
  private:
   QList<Source*> StartedHere() const;
   void StopDevices();
+  // Also true when nothing is left. A lost device cannot answer, so there is no
+  // need to wait.
+  bool AllLost() const;
   // Called after every change of a device.
   void Check();
 

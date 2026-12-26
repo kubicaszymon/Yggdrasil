@@ -1,8 +1,10 @@
 #ifndef YGGDRASIL_PLUGINS_ACQUISITION_SOURCE_FINDER_H_
 #define YGGDRASIL_PLUGINS_ACQUISITION_SOURCE_FINDER_H_
 
+#include <QElapsedTimer>
 #include <QHash>
 #include <QHostAddress>
+#include <QJsonArray>
 #include <QList>
 #include <QObject>
 #include <QString>
@@ -60,6 +62,11 @@ class SourceFinder : public QObject {
   QStringList connected_addresses() const;
   bool alert() const;
 
+  // The sources in use, for the return after a crash of the plugin. After
+  // Restore() they are lost until they answer.
+  QJsonArray Save() const;
+  void Restore(const QJsonArray& sources);
+
   // Everything that is already on the lists stays there.
   Q_INVOKABLE void search();
   // True only for a whole IPv4 address, for example 192.168.1.30
@@ -71,6 +78,8 @@ class SourceFinder : public QObject {
   Q_INVOKABLE void removeAddress(const QString& address);
 
  signals:
+  // Something on the lists is different, for example the time of streaming
+  void changed();
   void searchingChanged();
   void addedAddressesChanged();
   void startLostDevicesChanged();
@@ -82,9 +91,17 @@ class SourceFinder : public QObject {
  private:
   void OnAgentFound(const QString& id, const QHostAddress& address,
                     quint16 port);
-  void OnStreamFound(const LslAnswer& answer, const QHostAddress& address);
+  // Without "add" a new stream waits for Refresh.
+  void OnStreamFound(const LslAnswer& answer, const QHostAddress& address,
+                     bool add);
+  // Gives the stream its old row or a new one. The streams on the list that
+  // look the same were asked at this time.
+  void UpdateStreams(const LslAnswer& answer, const QHostAddress& address,
+                     bool add, const QElapsedTimer& time);
+  AgentConnection* MakeAgent(const QString& id);
+  LslStream* MakeStream(const LslAnswer& answer, const QHostAddress& address);
   // Returns null when the stream is not on the list.
-  LslStream* FindStream(const LslAnswer& answer) const;
+  LslStream* FindStream(const QString& uid) const;
   // Asks again and again as long as there is no contact with something.
   void SearchLost();
   void AddDevice(Source* device);

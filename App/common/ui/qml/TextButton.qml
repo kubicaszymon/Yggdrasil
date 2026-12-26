@@ -30,11 +30,13 @@ Button {
     background: Rectangle {
         radius: 4
         color: {
+            // The mouse changes nothing when it cannot be clicked
+            const hovered = button.hovered && button.enabled;
             if (button.warning)
-                return button.hovered ? Theme.warningHover : Theme.warning;
+                return hovered ? Theme.warningHover : Theme.warning;
             if (button.highlighted)
-                return button.hovered ? Theme.textHover : Theme.text;
-            return button.hovered && button.enabled ? Theme.hover : "transparent";
+                return hovered ? Theme.textHover : Theme.text;
+            return hovered ? Theme.hover : "transparent";
         }
         border.color: button.warning || button.highlighted ? color : Theme.border
 

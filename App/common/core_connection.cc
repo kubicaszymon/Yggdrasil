@@ -18,7 +18,8 @@ namespace yggdrasil {
 
 namespace {
 
-// The core starts a plugin with "--core-port 45700 --started-by-core".
+// The core starts a plugin with "--core-port 45700 --started-by-core", and with
+// "--restarted" when it starts it again by itself.
 quint16 CorePort() {
   const QStringList arguments = QCoreApplication::arguments();
   const auto index = arguments.indexOf("--core-port");
@@ -61,6 +62,10 @@ CoreConnection::CoreConnection(const QString& id, QObject* parent)
   OnTimer();
 }
 
+bool CoreConnection::restarted() const {
+  return QCoreApplication::arguments().contains("--restarted");
+}
+
 void CoreConnection::OnTimer() {
   if (socket_.state() == QTcpSocket::ConnectedState) {
     WriteMessage(&socket_, {{"type", "alive"}});
@@ -84,6 +89,7 @@ void CoreConnection::ReadMessages() {
     } else if (type == "refused") {
       qCritical("The core refused this plugin: %s",
                 qUtf8Printable(message["reason"].toString()));
+      refused_ = true;
       QCoreApplication::exit(1);
     }
   }

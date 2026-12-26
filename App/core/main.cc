@@ -10,6 +10,10 @@
 #include "core/plugin_list.h"
 #include "core/plugin_server.h"
 
+#ifdef Q_OS_WIN
+#include <windows.h>
+#endif
+
 namespace {
 
 // Path of a file built into the program.
@@ -22,6 +26,11 @@ QString Asset(const QString& name) {
 int main(int argc, char* argv[]) {
   // Shows qDebug() in the console of CLion.
   qputenv("QT_FORCE_STDERR_LOGGING", "1");
+#ifdef Q_OS_WIN
+  // Windows shuts down programs with a higher level first. The plugins have the
+  // usual 0x280, they need time and would end together with the core.
+  SetProcessShutdownParameters(0x27F, 0);
+#endif
 
   // The tray icon needs QApplication, QGuiApplication is not enough.
   QApplication app(argc, argv);

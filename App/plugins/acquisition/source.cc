@@ -47,11 +47,32 @@ QSet<QString> ToSet(const QStringList& names) {
   return QSet<QString>(names.begin(), names.end());
 }
 
+QJsonObject ToJson(const StreamDescription& stream) {
+  return {{"rate", stream.rate},
+          {"channelCount", stream.channel_count},
+          {"format", stream.format},
+          {"names", QJsonArray::fromStringList(stream.names)},
+          {"units", QJsonArray::fromStringList(stream.units)},
+          {"types", QJsonArray::fromStringList(stream.types)}};
+}
+
+StreamDescription FromJson(const QJsonValue& json) {
+  StreamDescription stream;
+  stream.rate = json["rate"].toDouble();
+  stream.channel_count = json["channelCount"].toInt();
+  stream.format = static_cast<lsl::channel_format_t>(json["format"].toInt());
+  stream.names = json["names"].toVariant().toStringList();
+  stream.units = json["units"].toVariant().toStringList();
+  stream.types = json["types"].toVariant().toStringList();
+  return stream;
+}
+
 }  // namespace
 
 Source::Source(const QJsonObject& description, const QHostAddress& address,
                QObject* parent)
     : QObject(parent),
+      description_(description),
       name_(description["name"].toString()),
       type_(description["type"].toString()),
       kind_(description["kind"].toString()),
@@ -206,6 +227,7 @@ QStringList Source::old_channel_names() const {
 
 void Source::Update(const QJsonObject& description,
                     const QHostAddress& address) {
+  description_ = description;
   const QString state = description["state"].toString();
   const QString source_id = description["source_id"].toString();
   // Every start of the device makes a new stream.
@@ -261,6 +283,11 @@ void Source::Update(const LslAnswer& stream, const QHostAddress& address) {
   if (same && contact_) return;
   uid_ = stream.uid;
   address_ = address;
+  // When somebody here wants its data, the data shows what has changed.
+  if (!in_use()) {
+    stream_.rate = stream.rate;
+    stream_.channel_count = stream.channel_count;
+  }
   OnContact(same);
 }
 
@@ -297,6 +324,37 @@ void Source::set_start_again(bool start_again) {
   if (lost_) refusal_.clear();
   if (needs_start()) start_timer_.start(0);
   OnChange();
+}
+
+QJsonObject Source::Save() const {
+  QJsonArray settings;
+  for (const Setting* setting : settings_) settings.append(setting->Save());
+  QJsonObject saved{
+      {"description", description_},  {"address", address_.toString()},
+      {"settings", settings},         {"stream", ToJson(stream_)},
+      {"warning", warning_},          {"warningHint", warning_hint_},
+      {"startedHere", started_here_}, {"connected", connected_},
+      {"stopping", stopping_},
+  };
+  if (expected_stream_) saved["expectedStream"] = ToJson(*expected_stream_);
+  return saved;
+}
+
+void Source::Restore(const QJsonObject& saved) {
+  // The same description has the same settings.
+  for (qsizetype i = 0; i < settings_.size(); ++i) {
+    settings_[i]->Restore(saved["settings"][i].toObject());
+  }
+  stream_ = FromJson(saved["stream"]);
+  if (saved.contains("expectedStream")) {
+    expected_stream_ = FromJson(saved["expectedStream"]);
+  }
+  warning_ = saved["warning"].toString();
+  warning_hint_ = saved["warningHint"].toString();
+  started_here_ = saved["startedHere"].toBool();
+  connected_ = saved["connected"].toBool();
+  stopping_ = saved["stopping"].toBool();
+  LoseContact();
 }
 
 void Source::start() {

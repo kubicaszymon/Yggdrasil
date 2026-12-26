@@ -10,6 +10,8 @@ qt_add_executable(acquisition
         main.cc
         network_search.h
         network_search.cc
+        saved_sources.h
+        saved_sources.cc
         setting.h
         setting.cc
         settings_file.h

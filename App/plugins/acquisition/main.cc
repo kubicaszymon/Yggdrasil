@@ -5,9 +5,11 @@
 #include <QQmlApplicationEngine>
 #include <QStyleHints>
 #include <QVariant>
+#include <QWindow>
 
 #include "common/core_connection.h"
 #include "common/ui/app_font.h"
+#include "plugins/acquisition/saved_sources.h"
 #include "plugins/acquisition/shutdown.h"
 #include "plugins/acquisition/source_finder.h"
 
@@ -29,17 +31,29 @@ int main(int argc, char* argv[]) {
   qInfo("Acquisition: LSL %d.%d", lsl_version / 100, lsl_version % 100);
 
   yggdrasil::SourceFinder sources;
+  yggdrasil::SavedSources saved(&sources);
   yggdrasil::Shutdown shutdown(sources.devices());
+  QObject::connect(&core, &yggdrasil::CoreConnection::shutDownRequested, &saved,
+                   &yggdrasil::SavedSources::Remove);
   QObject::connect(&core, &yggdrasil::CoreConnection::shutDownRequested,
                    &shutdown, &yggdrasil::Shutdown::Start);
+  // For the shutdown of Windows. After a usual end nothing is left to stop.
+  QObject::connect(&app, &QApplication::aboutToQuit, &shutdown, [&] {
+    // The devices of a refused copy belong to the first one.
+    if (!core.refused()) shutdown.StopAndWait();
+  });
 
   yggdrasil::SetAppFont();
 
   QQmlApplicationEngine engine;
   engine.setInitialProperties({{"sources", QVariant::fromValue(&sources)},
-                               {"shutdown", QVariant::fromValue(&shutdown)}});
+                               {"shutdown", QVariant::fromValue(&shutdown)},
+                               {"restarted", core.restarted()}});
   engine.loadFromModule("Yggdrasil.Acquisition", "Main");
   if (engine.rootObjects().isEmpty()) return 1;
+  // Windows tells only real windows that it shuts down, and a window that was
+  // never shown is not real yet.
+  qobject_cast<QWindow*>(engine.rootObjects().constFirst())->create();
 
   return app.exec();
 }

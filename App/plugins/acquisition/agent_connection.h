@@ -30,6 +30,10 @@ class AgentConnection : public QObject {
     return socket_.state() != QAbstractSocket::UnconnectedState;
   }
 
+  // The devices in use, for the return after a crash of the plugin
+  QJsonArray Save() const;
+  void Restore(const QJsonArray& devices);
+
  signals:
   void added(yggdrasil::Source* source);
   // The source is deleted a moment later.
@@ -42,6 +46,7 @@ class AgentConnection : public QObject {
   void ReadMessages();
   void OnStateChanged(QAbstractSocket::SocketState state);
   void UpdateSources(const QJsonArray& devices);
+  Source* MakeSource(const QJsonObject& device, const QHostAddress& address);
   void Remove(const QString& id);
   void CloseWhenEmpty();
 

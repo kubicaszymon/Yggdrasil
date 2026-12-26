@@ -33,10 +33,10 @@ LslStream::LslStream(const LslAnswer& stream, const QHostAddress& address,
   silence_.setSingleShot(true);
   connect(&silence_, &QTimer::timeout, this, &LslStream::OnSilence);
   silence_.start(kSilenceLimit);
+  last_answer_.start();
 }
 
-bool LslStream::IsRestarted(const LslAnswer& stream) const {
-  if (source_->contact()) return false;
+bool LslStream::LooksLike(const LslAnswer& stream) const {
   const bool same =
       stream.hostname == stream_.hostname && stream.name == stream_.name &&
       stream.type == stream_.type && stream.source_id == stream_.source_id;
@@ -50,7 +50,14 @@ void LslStream::Return(const LslAnswer& stream, const QHostAddress& address) {
   stream_ = stream;
   address_ = Target(address);
   silence_.start();
+  last_answer_.start();
   source_->Update(stream_, address_);
+}
+
+QJsonObject LslStream::Save() const {
+  QJsonObject saved = source_->Save();
+  saved["lsl"] = stream_.description;
+  return saved;
 }
 
 void LslStream::Ask() {
@@ -65,6 +72,7 @@ void LslStream::ReadAnswers() {
     // Another stream can have the same port later.
     if (!answer || answer->uid != stream_.uid) continue;
     silence_.start();
+    last_answer_.start();
     source_->Update(stream_, address_);
   }
 }

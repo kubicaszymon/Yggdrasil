@@ -14,15 +14,20 @@ class WindowLayout : public QObject {
   QML_ELEMENT
   // True when the settings of a source are in their own window
   Q_PROPERTY(bool split READ split WRITE set_split NOTIFY splitChanged)
+  // True when the main window is hidden and only its icon by the clock is left
+  Q_PROPERTY(bool hidden READ hidden WRITE set_hidden NOTIFY hiddenChanged)
 
  public:
   explicit WindowLayout(QObject* parent = nullptr) : QObject(parent) {}
 
   bool split() const;
   void set_split(bool on);
+  bool hidden() const;
+  void set_hidden(bool on);
 
  signals:
   void splitChanged();
+  void hiddenChanged();
 
  private:
   SettingsFile file_;

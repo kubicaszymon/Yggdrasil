@@ -24,7 +24,10 @@ std::optional<LslAnswer> ReadLslAnswer(const QByteArray& packet) {
   if (!packet.startsWith(start)) return {};
   // The rest is XML. A wrong letter must not hide the whole stream, so it is
   // changed to text first.
-  const QString description = QString::fromUtf8(packet.mid(start.size()));
+  return ReadLslDescription(QString::fromUtf8(packet.mid(start.size())));
+}
+
+std::optional<LslAnswer> ReadLslDescription(const QString& description) {
   QXmlStreamReader xml(description);
   QHash<QString, QString> fields;
   xml.readNextStartElement();

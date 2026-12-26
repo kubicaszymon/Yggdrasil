@@ -1,14 +1,25 @@
 #include "plugins/acquisition/source_finder.h"
 
+#include <QTimer>
 #include <algorithm>
+#include <chrono>
+#include <optional>
 
 namespace yggdrasil {
+namespace {
+
+// Enough for an answer of a stream that still works
+constexpr std::chrono::milliseconds kAnswerTime(300);
+
+}  // namespace
 
 SourceFinder::SourceFinder(QObject* parent) : QObject(parent) {
   connect(&search_, &NetworkSearch::agentFound, this,
           &SourceFinder::OnAgentFound);
   connect(&search_, &NetworkSearch::streamFound, this,
-          &SourceFinder::OnStreamFound);
+          [this](const LslAnswer& answer, const QHostAddress& address) {
+            OnStreamFound(answer, address, /*add=*/true);
+          });
   connect(&search_, &NetworkSearch::runningChanged, this,
           &SourceFinder::OnSearchingChanged);
   // This search only brings back what is lost, new things wait for Refresh.
@@ -18,7 +29,7 @@ SourceFinder::SourceFinder(QObject* parent) : QObject(parent) {
           });
   connect(&lost_search_, &NetworkSearch::streamFound, this,
           [this](const LslAnswer& answer, const QHostAddress& address) {
-            if (FindStream(answer) != nullptr) OnStreamFound(answer, address);
+            OnStreamFound(answer, address, /*add=*/false);
           });
   connect(&lost_search_, &NetworkSearch::runningChanged, this,
           &SourceFinder::SearchLost);
@@ -61,6 +72,47 @@ bool SourceFinder::alert() const {
   });
 }
 
+QJsonArray SourceFinder::Save() const {
+  const auto addresses = [this](const QObject* program) {
+    return QJsonArray::fromStringList(addresses_.value(program));
+  };
+  QJsonArray saved;
+  for (auto agent = agents_.begin(); agent != agents_.end(); ++agent) {
+    const QJsonArray devices = agent.value()->Save();
+    if (devices.isEmpty()) continue;
+    saved.append(QJsonObject{{"agent", agent.key()},
+                             {"addresses", addresses(agent.value())},
+                             {"devices", devices}});
+  }
+  for (const LslStream* stream : lsl_streams_) {
+    if (!stream->source()->in_use()) continue;
+    QJsonObject source = stream->Save();
+    source["addresses"] = addresses(stream);
+    saved.append(source);
+  }
+  return saved;
+}
+
+void SourceFinder::Restore(const QJsonArray& sources) {
+  for (const QJsonValue& saved : sources) {
+    const QStringList addresses = saved["addresses"].toVariant().toStringList();
+    if (saved["agent"].isString()) {
+      AgentConnection* agent = MakeAgent(saved["agent"].toString());
+      addresses_.insert(agent, addresses);
+      agent->Restore(saved["devices"].toArray());
+      continue;
+    }
+    const std::optional<LslAnswer> answer =
+        ReadLslDescription(saved["lsl"].toString());
+    if (!answer) continue;
+    LslStream* stream =
+        MakeStream(*answer, QHostAddress(saved["address"].toString()));
+    addresses_.insert(stream, addresses);
+    stream->source()->Restore(saved.toObject());
+    streams_.Add(stream->source());
+  }
+}
+
 void SourceFinder::search() {
   wanted_.clear();
   search_.Start(added_addresses());
@@ -87,17 +139,7 @@ void SourceFinder::removeAddress(const QString& address) {
 void SourceFinder::OnAgentFound(const QString& id, const QHostAddress& address,
                                 quint16 port) {
   AgentConnection* agent = agents_.value(id);
-  if (agent == nullptr) {
-    agent = new AgentConnection(this);
-    agents_.insert(id, agent);
-    connect(agent, &AgentConnection::added, this, &SourceFinder::AddDevice);
-    connect(agent, &AgentConnection::removed, &devices_, &SourceList::Remove);
-    connect(agent, &AgentConnection::closed, this, [this, id, agent] {
-      agents_.remove(id);
-      addresses_.remove(agent);
-      agent->deleteLater();
-    });
-  }
+  if (agent == nullptr) agent = MakeAgent(id);
   const bool connected = agent->running();
   // The computer can have another address now.
   if (!connected) addresses_.remove(agent);
@@ -107,17 +149,49 @@ void SourceFinder::OnAgentFound(const QString& id, const QHostAddress& address,
 }
 
 void SourceFinder::OnStreamFound(const LslAnswer& answer,
-                                 const QHostAddress& address) {
+                                 const QHostAddress& address, bool add) {
+  QElapsedTimer time;
+  time.start();
+  const auto update = [this, answer, address, add, time] {
+    UpdateStreams(answer, address, add, time);
+  };
+  bool asked = false;
+  if (FindStream(answer.uid) == nullptr) {
+    // It can be a program from the list after a restart or another copy of it.
+    // Only after a restart its old stream does not answer any more.
+    for (LslStream* old : lsl_streams_) {
+      if (!old->LooksLike(answer)) continue;
+      old->Ask();
+      asked = true;
+    }
+  }
+  if (asked) {
+    QTimer::singleShot(kAnswerTime, this, update);
+  } else {
+    update();
+  }
+}
+
+void SourceFinder::UpdateStreams(const LslAnswer& answer,
+                                 const QHostAddress& address, bool add,
+                                 const QElapsedTimer& time) {
   if (IsDeviceStream(answer.source_id)) return;
-  LslStream* stream = FindStream(answer);
+  LslStream* stream = FindStream(answer.uid);
+  if (stream == nullptr) {
+    for (LslStream* old : lsl_streams_) {
+      if (!old->LooksLike(answer) || old->AnsweredSince(time)) continue;
+      // Its data was there a moment ago, so nobody knows yet. When it is lost,
+      // the search for it finds the new stream again.
+      if (old->source()->receiving()) return;
+      stream = old;
+      break;
+    }
+  }
   const bool known = stream != nullptr;
+  if (!known && !add) return;
   if (!known) {
-    stream = new LslStream(answer, address, this);
-    lsl_streams_.append(stream);
-    connect(stream, &LslStream::closed, this,
-            [this, stream] { RemoveStream(stream); });
-    connect(stream->source(), &Source::changed, this, &SourceFinder::OnChange);
-  } else if (!stream->source()->contact()) {
+    stream = MakeStream(answer, address);
+  } else if (stream->uid() != answer.uid || !stream->source()->contact()) {
     addresses_.remove(stream);
     stream->Return(answer, address);
   }
@@ -125,12 +199,32 @@ void SourceFinder::OnStreamFound(const LslAnswer& answer,
   if (!known) streams_.Add(stream->source());
 }
 
-LslStream* SourceFinder::FindStream(const LslAnswer& answer) const {
+AgentConnection* SourceFinder::MakeAgent(const QString& id) {
+  auto* agent = new AgentConnection(this);
+  agents_.insert(id, agent);
+  connect(agent, &AgentConnection::added, this, &SourceFinder::AddDevice);
+  connect(agent, &AgentConnection::removed, &devices_, &SourceList::Remove);
+  connect(agent, &AgentConnection::closed, this, [this, id, agent] {
+    agents_.remove(id);
+    addresses_.remove(agent);
+    agent->deleteLater();
+  });
+  return agent;
+}
+
+LslStream* SourceFinder::MakeStream(const LslAnswer& answer,
+                                    const QHostAddress& address) {
+  auto* stream = new LslStream(answer, address, this);
+  lsl_streams_.append(stream);
+  connect(stream, &LslStream::closed, this,
+          [this, stream] { RemoveStream(stream); });
+  connect(stream->source(), &Source::changed, this, &SourceFinder::OnChange);
+  return stream;
+}
+
+LslStream* SourceFinder::FindStream(const QString& uid) const {
   for (LslStream* stream : lsl_streams_) {
-    if (stream->uid() == answer.uid) return stream;
-  }
-  for (LslStream* stream : lsl_streams_) {
-    if (stream->IsRestarted(answer)) return stream;
+    if (stream->uid() == uid) return stream;
   }
   return nullptr;
 }
@@ -174,9 +268,9 @@ void SourceFinder::RemoveDeviceStreams() {
 void SourceFinder::RemoveStream(LslStream* stream) {
   // It is deleted a moment later and must not call this again.
   stream->disconnect(this);
-  streams_.Remove(stream->source());
   lsl_streams_.removeOne(stream);
   addresses_.remove(stream);
+  streams_.Remove(stream->source());
   stream->deleteLater();
 }
 
@@ -201,6 +295,7 @@ void SourceFinder::OnChange() {
   SearchLost();
   emit connectedAddressesChanged();
   emit alertChanged();
+  emit changed();
   CheckWanted();
 }
 

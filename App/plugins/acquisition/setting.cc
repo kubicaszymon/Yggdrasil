@@ -42,12 +42,14 @@ void Setting::Expect() {
   emit expectedChanged();
 }
 
-QJsonValue Setting::expected_value() const {
-  QJsonArray options;
-  for (qsizetype i = 0; i < expected_.size(); ++i) {
-    if (expected_[i]) options.append(raw_options_[i]);
-  }
-  return many_ ? QJsonValue(options) : options.at(0);
+QJsonObject Setting::Save() const {
+  return {{"chosen", ToJson(chosen_)}, {"expected", ToJson(expected_)}};
+}
+
+void Setting::Restore(const QJsonObject& saved) {
+  set_value(saved["expected"]);
+  Expect();
+  set_value(saved["chosen"]);
 }
 
 void Setting::click(int option) {
@@ -63,6 +65,14 @@ void Setting::click(int option) {
 void Setting::setAll(bool chosen) {
   chosen_.fill(chosen);
   emit chosenChanged();
+}
+
+QJsonValue Setting::ToJson(const QList<bool>& chosen) const {
+  QJsonArray options;
+  for (qsizetype i = 0; i < chosen.size(); ++i) {
+    if (chosen[i]) options.append(raw_options_[i]);
+  }
+  return many_ ? QJsonValue(options) : options.at(0);
 }
 
 }  // namespace yggdrasil

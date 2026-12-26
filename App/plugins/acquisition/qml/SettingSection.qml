@@ -33,11 +33,14 @@ Column {
 
     // In the narrow column the buttons are under the name
     GridLayout {
+        id: header
+
+        readonly property real half: (width - columnSpacing) / 2
+
         width: parent.width
         columns: section.narrow ? 2 : 3
         columnSpacing: 8
         rowSpacing: 6
-        uniformCellWidths: section.narrow
 
         RowLayout {
             Layout.columnSpan: section.narrow ? 2 : 1
@@ -75,14 +78,14 @@ Column {
         }
 
         SmallButton {
-            Layout.fillWidth: section.narrow
+            Layout.preferredWidth: section.narrow ? header.half : -1
             visible: section.setting.many
             text: "All"
             onClicked: section.setting.setAll(true)
         }
 
         SmallButton {
-            Layout.fillWidth: section.narrow
+            Layout.preferredWidth: section.narrow ? header.half : -1
             visible: section.setting.many
             text: "None"
             onClicked: section.setting.setAll(false)

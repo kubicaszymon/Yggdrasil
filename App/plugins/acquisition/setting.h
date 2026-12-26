@@ -54,7 +54,11 @@ class Setting : public QObject {
   void Expect();
   // As in the messages: one option or a list of them. Undefined when none of
   // the options was chosen and one is needed.
-  QJsonValue expected_value() const;
+  QJsonValue expected_value() const { return ToJson(expected_); }
+
+  // For the return after a crash of the plugin
+  QJsonObject Save() const;
+  void Restore(const QJsonObject& saved);
 
   // One of many is added or removed, otherwise it replaces the chosen one.
   Q_INVOKABLE void click(int option);
@@ -65,6 +69,8 @@ class Setting : public QObject {
   void expectedChanged();
 
  private:
+  QJsonValue ToJson(const QList<bool>& chosen) const;
+
   const QString id_;
   const QString name_;
   const QString unit_;

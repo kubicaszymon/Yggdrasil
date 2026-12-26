@@ -8,6 +8,8 @@ Window {
 
     required property SourceFinder sources
     required property Shutdown shutdown
+    // The core has started the plugin again after a crash
+    required property bool restarted
     // Null again when the source disappears
     property Source chosen: null
     property bool noteShown: false
@@ -54,6 +56,7 @@ Window {
         minimumWidth = 620;
     }
 
+    onVisibleChanged: layout.hidden = !visible
     onClosing: close => {
         close.accepted = false;
         hide();
@@ -67,7 +70,8 @@ Window {
         if (layout.split)
             shrink();
         sources.search();
-        visible = true;
+        // After a crash the window stays hidden when it was hidden
+        visible = !(restarted && layout.hidden);
     }
 
     Tray {

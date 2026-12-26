@@ -1,7 +1,9 @@
 #ifndef YGGDRASIL_PLUGINS_ACQUISITION_LSL_STREAM_H_
 #define YGGDRASIL_PLUGINS_ACQUISITION_LSL_STREAM_H_
 
+#include <QElapsedTimer>
 #include <QHostAddress>
+#include <QJsonObject>
 #include <QObject>
 #include <QString>
 #include <QTimer>
@@ -23,18 +25,24 @@ class LslStream : public QObject {
 
   QString uid() const { return stream_.uid; }
   Source* source() const { return source_; }
-  // True when this stream is lost and the given one is the same after a restart
-  // of its program. The uid is another one then.
-  bool IsRestarted(const LslAnswer& stream) const;
-  // The lost stream answers from this address.
+  // True for this stream after a restart of its program and for the same stream
+  // of another copy of the program. The uid is another one then.
+  bool LooksLike(const LslAnswer& stream) const;
+  // Asks if it still works, that happens also by itself every second.
+  void Ask();
+  bool AnsweredSince(const QElapsedTimer& time) const {
+    return !(last_answer_ < time);
+  }
+  // It answers again from this address, after a restart with another uid.
   void Return(const LslAnswer& stream, const QHostAddress& address);
+  // For the return after a crash of the plugin
+  QJsonObject Save() const;
 
  signals:
   // The stream has ended or does not respond, and nobody waits for it.
   void closed();
 
  private:
-  void Ask();
   void ReadAnswers();
   void OnSilence();
 
@@ -44,6 +52,7 @@ class LslStream : public QObject {
   QUdpSocket socket_;
   QTimer alive_timer_;
   QTimer silence_;
+  QElapsedTimer last_answer_;
   Source* source_;
 };
 

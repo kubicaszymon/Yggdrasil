@@ -1,6 +1,7 @@
 #include "plugins/acquisition/shutdown.h"
 
 #include <QCoreApplication>
+#include <QEventLoop>
 #include <algorithm>
 #include <chrono>
 
@@ -9,6 +10,9 @@ namespace {
 
 // A device that does not stop in this time does not answer.
 constexpr std::chrono::seconds kAnswerLimit(5);
+
+// Windows ends a program that needs more than 5 s for its end.
+constexpr std::chrono::seconds kWindowsLimit(3);
 
 }  // namespace
 
@@ -38,6 +42,24 @@ void Shutdown::Start() {
   Check();
 }
 
+void Shutdown::StopAndWait() {
+  // The question was shown, so there was enough time for the answers.
+  if (asking_) return;
+  running_ = true;
+  // Check() would show the question.
+  for (const Source* device : devices_->sources()) device->disconnect(this);
+  StopDevices();
+  emit changed();
+  QEventLoop loop;
+  QTimer::singleShot(kWindowsLimit, &loop, &QEventLoop::quit);
+  for (const Source* device : StartedHere()) {
+    connect(device, &Source::changed, &loop, [this, &loop] {
+      if (AllLost()) loop.quit();
+    });
+  }
+  if (!AllLost()) loop.exec();
+}
+
 void Shutdown::tryAgain() {
   trying_ = true;
   StopDevices();
@@ -56,18 +78,19 @@ void Shutdown::StopDevices() {
   timer_.start(kAnswerLimit);
 }
 
-void Shutdown::Check() {
+bool Shutdown::AllLost() const {
   const QList<Source*> devices = StartedHere();
-  if (devices.isEmpty()) {
+  return std::all_of(devices.begin(), devices.end(),
+                     [](const Source* device) { return device->lost(); });
+}
+
+void Shutdown::Check() {
+  if (StartedHere().isEmpty()) {
     // Unlike quit(), no window can refuse it.
     QCoreApplication::exit(0);
     return;
   }
-  // A lost device cannot answer, so there is no need to wait.
-  if (std::all_of(devices.begin(), devices.end(),
-                  [](const Source* device) { return device->lost(); })) {
-    asking_ = true;
-  }
+  if (AllLost()) asking_ = true;
   emit changed();
 }
 

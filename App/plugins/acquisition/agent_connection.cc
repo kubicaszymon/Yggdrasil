@@ -32,6 +32,23 @@ void AgentConnection::Open(const QHostAddress& address, quint16 port) {
   socket_.connectToHost(address, port);
 }
 
+QJsonArray AgentConnection::Save() const {
+  QJsonArray devices;
+  for (const Source* source : sources_) {
+    if (source->in_use()) devices.append(source->Save());
+  }
+  return devices;
+}
+
+void AgentConnection::Restore(const QJsonArray& devices) {
+  for (const QJsonValue& device : devices) {
+    Source* source = MakeSource(device["description"].toObject(),
+                                QHostAddress(device["address"].toString()));
+    source->Restore(device.toObject());
+    emit added(source);
+  }
+}
+
 void AgentConnection::ReadMessages() {
   while (socket_.canReadLine()) {
     const QJsonObject message = ReadMessage(&socket_);
@@ -66,24 +83,9 @@ void AgentConnection::UpdateSources(const QJsonArray& devices) {
     gone.removeOne(id);
     if (Source* known = sources_.value(id)) {
       known->Update(device, address);
-      continue;
+    } else {
+      emit added(MakeSource(device, address));
     }
-    auto* source = new Source(device, address, this);
-    connect(source, &Source::startRequested, this,
-            [this, id](const QJsonObject& values) {
-              WriteMessage(
-                  &socket_,
-                  {{"type", "start"}, {"device", id}, {"values", values}});
-            });
-    connect(source, &Source::stopRequested, this, [this, id] {
-      WriteMessage(&socket_, {{"type", "stop"}, {"device", id}});
-    });
-    connect(source, &Source::abandoned, this, [this, id] {
-      Remove(id);
-      CloseWhenEmpty();
-    });
-    sources_.insert(id, source);
-    emit added(source);
   }
   for (const QString& id : gone) {
     if (sources_[id]->in_use()) {
@@ -92,6 +94,27 @@ void AgentConnection::UpdateSources(const QJsonArray& devices) {
       Remove(id);
     }
   }
+}
+
+Source* AgentConnection::MakeSource(const QJsonObject& device,
+                                    const QHostAddress& address) {
+  const QString id = device["id"].toString();
+  auto* source = new Source(device, address, this);
+  connect(source, &Source::startRequested, this,
+          [this, id](const QJsonObject& values) {
+            WriteMessage(
+                &socket_,
+                {{"type", "start"}, {"device", id}, {"values", values}});
+          });
+  connect(source, &Source::stopRequested, this, [this, id] {
+    WriteMessage(&socket_, {{"type", "stop"}, {"device", id}});
+  });
+  connect(source, &Source::abandoned, this, [this, id] {
+    Remove(id);
+    CloseWhenEmpty();
+  });
+  sources_.insert(id, source);
+  return source;
 }
 
 void AgentConnection::Remove(const QString& id) {

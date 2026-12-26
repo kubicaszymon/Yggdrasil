@@ -129,6 +129,11 @@ class Source : public QObject {
   // Without it a lost device waits for the user when it comes back.
   void set_start_again(bool start_again);
 
+  // For the return after a crash of the plugin. Restore() is called once, for a
+  // new source, which is lost then until it answers.
+  QJsonObject Save() const;
+  void Restore(const QJsonObject& saved);
+
   Q_INVOKABLE void start();
   // Without contact the device is stopped when it comes back.
   Q_INVOKABLE void stop();
@@ -177,6 +182,8 @@ class Source : public QObject {
   // Every change ends with this. It also counts the time without data.
   void OnChange();
 
+  // The last one from the agent
+  QJsonObject description_;
   const QString name_;
   const QString type_;
   const QString kind_;

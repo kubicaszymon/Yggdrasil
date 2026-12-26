@@ -41,6 +41,8 @@ struct LslAnswer {
 
 // Empty when the packet is not a valid answer.
 std::optional<LslAnswer> ReadLslAnswer(const QByteArray& packet);
+// The same for the description alone
+std::optional<LslAnswer> ReadLslDescription(const QString& description);
 
 }  // namespace yggdrasil
 
