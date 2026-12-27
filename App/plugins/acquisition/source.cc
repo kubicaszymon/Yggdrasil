@@ -6,6 +6,7 @@
 #include <QSet>
 #include <algorithm>
 #include <chrono>
+#include <memory>
 
 namespace yggdrasil {
 namespace {
@@ -45,26 +46,6 @@ QStringList ShownNames(QStringList names) {
 
 QSet<QString> ToSet(const QStringList& names) {
   return QSet<QString>(names.begin(), names.end());
-}
-
-QJsonObject ToJson(const StreamDescription& stream) {
-  return {{"rate", stream.rate},
-          {"channelCount", stream.channel_count},
-          {"format", stream.format},
-          {"names", QJsonArray::fromStringList(stream.names)},
-          {"units", QJsonArray::fromStringList(stream.units)},
-          {"types", QJsonArray::fromStringList(stream.types)}};
-}
-
-StreamDescription FromJson(const QJsonValue& json) {
-  StreamDescription stream;
-  stream.rate = json["rate"].toDouble();
-  stream.channel_count = json["channelCount"].toInt();
-  stream.format = static_cast<lsl::channel_format_t>(json["format"].toInt());
-  stream.names = json["names"].toVariant().toStringList();
-  stream.units = json["units"].toVariant().toStringList();
-  stream.types = json["types"].toVariant().toStringList();
-  return stream;
 }
 
 }  // namespace
@@ -345,9 +326,9 @@ void Source::Restore(const QJsonObject& saved) {
   for (qsizetype i = 0; i < settings_.size(); ++i) {
     settings_[i]->Restore(saved["settings"][i].toObject());
   }
-  stream_ = FromJson(saved["stream"]);
+  stream_ = ReadStreamDescription(saved["stream"]);
   if (saved.contains("expectedStream")) {
-    expected_stream_ = FromJson(saved["expectedStream"]);
+    expected_stream_ = ReadStreamDescription(saved["expectedStream"]);
   }
   warning_ = saved["warning"].toString();
   warning_hint_ = saved["warningHint"].toString();
@@ -430,12 +411,30 @@ void Source::OnContact(bool same_stream) {
 
 void Source::UpdateReceiver() {
   receiver_.reset();
+  if (!in_use() && memory_ != nullptr) {
+    memory_->End("");
+    memory_.reset();
+  }
   // An LSL stream always has a uid, a device tells the source_id of its stream.
   const QString id = uid_.isEmpty() ? source_id_ : uid_;
   if (id.isEmpty() || !in_use()) return;
   receiver_ = std::make_unique<StreamReceiver>(id, address_);
   connect(receiver_.get(), &StreamReceiver::changed, this, &Source::OnChange);
+  connect(receiver_.get(), &StreamReceiver::ready, this, &Source::ChooseMemory);
   connect(receiver_.get(), &StreamReceiver::ended, this, &Source::streamEnded);
+}
+
+void Source::ChooseMemory() {
+  if (memory_ != nullptr &&
+      memory_->description() == receiver_->description()) {
+    memory_->Continue(receiver_->clock());
+  } else {
+    const auto next = std::make_shared<StreamMemory>(receiver_->description());
+    if (memory_ != nullptr) memory_->End(next->id());
+    memory_ = next;
+  }
+  receiver_->set_memory(memory_);
+  emit changed();
 }
 
 void Source::UpdateWarning() {

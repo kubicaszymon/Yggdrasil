@@ -13,8 +13,10 @@
 #include <memory>
 #include <optional>
 
+#include "common/stream_data.h"
 #include "plugins/acquisition/lsl_messages.h"
 #include "plugins/acquisition/setting.h"
+#include "plugins/acquisition/stream_memory.h"
 #include "plugins/acquisition/stream_receiver.h"
 
 namespace yggdrasil {
@@ -117,6 +119,8 @@ class Source : public QObject {
   bool started_here() const { return started_here_; }
   // The agent or the LSL stream answers.
   bool contact() const { return contact_; }
+  // Its data for other plugins, null before the first connection
+  const std::shared_ptr<StreamMemory>& memory() const { return memory_; }
 
   // Takes a new description from the agent. It also means that there is
   // contact.
@@ -177,6 +181,8 @@ class Source : public QObject {
   void OnContact(bool same_stream);
   // Receives the stream only when somebody here wants it.
   void UpdateReceiver();
+  // The data goes on in the same memory only with the same description.
+  void ChooseMemory();
   // Compares the data with what is expected.
   void UpdateWarning();
   // Every change ends with this. It also counts the time without data.
@@ -224,6 +230,7 @@ class Source : public QObject {
   // Valid when lost
   QElapsedTimer lost_time_;
   QTimer lost_timer_;
+  std::shared_ptr<StreamMemory> memory_;
   // Null when nobody here wants the data or there is none
   std::unique_ptr<StreamReceiver> receiver_;
 };

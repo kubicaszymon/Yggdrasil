@@ -58,8 +58,7 @@ void PluginServer::Register(QTcpSocket* socket, const QJsonObject& message) {
   if (plugin != nullptr && !plugin->connected()) {
     // From now on the plugin reads its messages.
     socket->disconnect(this);
-    plugin->SetConnection(socket, message["processId"].toInteger(),
-                          !message["startedByCore"].toBool());
+    plugin->SetConnection(socket, message);
     return;
   }
   const char* reason = plugin == nullptr ? "unknown id" : "it runs already";

@@ -3,32 +3,21 @@
 
 #include <lsl_cpp.h>
 
+#include <QByteArray>
 #include <QElapsedTimer>
 #include <QHostAddress>
 #include <QObject>
 #include <QString>
-#include <QStringList>
 #include <QTimer>
 #include <QUdpSocket>
 #include <chrono>
 #include <memory>
 #include <optional>
 
+#include "common/stream_data.h"
+#include "plugins/acquisition/stream_memory.h"
+
 namespace yggdrasil {
-
-// What a stream says about its data
-struct StreamDescription {
-  // Samples per second, 0 when they come at uneven times
-  double rate = 0;
-  int channel_count = 0;
-  lsl::channel_format_t format = lsl::cf_undefined;
-  // One text for every channel, but some streams do not tell them
-  QStringList names;
-  QStringList units;
-  QStringList types;
-};
-
-bool operator==(const StreamDescription& a, const StreamDescription& b);
 
 // Finds one LSL stream and receives its samples. When the connection ends, it
 // looks for the stream again.
@@ -53,8 +42,13 @@ class StreamReceiver : public QObject {
   // Whole seconds from the first sample to the last one, for a rare stream
   // from the connection until now
   qint64 seconds() const { return seconds_; }
-  // Only when receiving
+  // Only when receiving and after ready()
   const StreamDescription& description() const { return *description_; }
+  // Measured after the last connection, but it is not always possible
+  const std::optional<ClockDifference>& clock() const { return clock_; }
+
+  // The samples go there until the end of the connection.
+  void set_memory(const std::shared_ptr<StreamMemory>& memory);
 
   // The computer does not answer.
   void LoseContact();
@@ -65,6 +59,8 @@ class StreamReceiver : public QObject {
  signals:
   // It begins, one more second has passed or nothing comes any more
   void changed();
+  // There is a new connection. The samples wait until they get a memory.
+  void ready();
   // The stream has closed the connection.
   void ended();
 
@@ -73,6 +69,13 @@ class StreamReceiver : public QObject {
   void ReadAnswers();
   // Takes everything that LSL has received since the last call.
   void TakeSamples();
+  void MeasureClock();
+  // Returns false when there were no samples.
+  bool ReadSamples();
+  // Returns the time of the next one, 0 when there is none. Its values are in
+  // sample_ then. Do not trust samples_available(), it also counts a sample
+  // that LSL is still writing.
+  double ReadSample();
   // Makes a new connection when nothing comes in this time.
   void RenewAfter(std::chrono::milliseconds time);
 
@@ -91,6 +94,14 @@ class StreamReceiver : public QObject {
   bool connected_ = false;
   // Empty until it is read, always before the first sample
   std::optional<StreamDescription> description_;
+  // Since the description was read
+  QElapsedTimer connection_time_;
+  std::optional<ClockDifference> clock_;
+  QElapsedTimer clock_time_;
+  // Null until the samples can go there
+  std::shared_ptr<StreamMemory> memory_;
+  // The values of one sample
+  QByteArray sample_;
   QTimer sample_timer_;
   QTimer silence_;
   // Valid when receiving

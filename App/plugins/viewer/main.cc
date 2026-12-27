@@ -2,10 +2,14 @@
 #include <QIcon>
 #include <QQmlApplicationEngine>
 #include <QStyleHints>
+#include <QVariant>
 #include <QWindow>
 
+#include "common/acquisition_connection.h"
 #include "common/core_connection.h"
 #include "common/ui/app_font.h"
+#include "plugins/viewer/source_groups.h"
+#include "plugins/viewer/stream_text.h"
 #include "plugins/viewer/window_place.h"
 
 int main(int argc, char* argv[]) {
@@ -15,11 +19,16 @@ int main(int argc, char* argv[]) {
   // The title bar is dark like the window, also when Windows is light.
   app.styleHints()->setColorScheme(Qt::ColorScheme::Dark);
 
-  const yggdrasil::CoreConnection core("viewer");
+  yggdrasil::CoreConnection core("viewer");
+  const yggdrasil::AcquisitionConnection acquisition(&core);
+  yggdrasil::SourceGroups sources(&acquisition);
+  yggdrasil::StreamText text(&acquisition);
 
   yggdrasil::SetAppFont();
 
   QQmlApplicationEngine engine;
+  engine.setInitialProperties({{"sources", QVariant::fromValue(&sources)},
+                               {"streamText", QVariant::fromValue(&text)}});
   engine.loadFromModule("Yggdrasil.Viewer", "Main");
   if (engine.rootObjects().isEmpty()) return 1;
 

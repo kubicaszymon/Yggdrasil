@@ -3,7 +3,6 @@
 #include <QCoreApplication>
 #include <QFile>
 #include <QJsonDocument>
-#include <QJsonObject>
 #include <QStandardPaths>
 #include <QStringList>
 #include <chrono>
@@ -63,15 +62,16 @@ void Plugin::SetBroken(const QString& reason) {
   SetStatus(Broken, reason);
 }
 
-void Plugin::SetConnection(QTcpSocket* socket, qint64 process_id,
-                           bool by_hand) {
+void Plugin::SetConnection(QTcpSocket* socket,
+                           const QJsonObject& registration) {
   socket_ = socket;
   socket_->setParent(this);
   connect(socket_, &QTcpSocket::readyRead, this, &Plugin::ReadMessages);
   connect(socket_, &QTcpSocket::disconnected, this, &Plugin::OnDisconnected);
-  process_id_ = process_id;
-  own_process_ = process_id == process_.processId();
-  by_hand_ = by_hand;
+  process_id_ = registration["processId"].toInteger();
+  port_ = static_cast<quint16>(registration["port"].toInt());
+  own_process_ = process_id_ == process_.processId();
+  by_hand_ = !registration["startedByCore"].toBool();
   if (status_ == Stopping || status_ == Stuck) {
     WriteMessage(socket_, {{"type", "shut down"}});
   } else {
@@ -81,6 +81,11 @@ void Plugin::SetConnection(QTcpSocket* socket, qint64 process_id,
   }
   // More messages could have come together with the first one.
   ReadMessages();
+}
+
+void Plugin::SendPort(const QString& plugin, quint16 port) {
+  if (!connected()) return;
+  WriteMessage(socket_, {{"type", "port"}, {"plugin", plugin}, {"port", port}});
 }
 
 void Plugin::start() {
@@ -176,7 +181,12 @@ void Plugin::ReadMessages() {
     }
     timer_.start();
     if (work_time_.durationElapsed() > kGoodWork) failures_ = 0;
-    if (message["type"].toString() == "closing") SetStatus(Stopping);
+    const QString type = message["type"].toString();
+    if (type == "closing") {
+      SetStatus(Stopping);
+    } else if (type == "where is") {
+      emit portRequested(message["plugin"].toString());
+    }
   }
 }
 
@@ -185,6 +195,7 @@ void Plugin::DropConnection() {
   socket_->disconnect(this);
   socket_->deleteLater();
   socket_ = nullptr;
+  port_ = 0;
 }
 
 void Plugin::OnDisconnected() {

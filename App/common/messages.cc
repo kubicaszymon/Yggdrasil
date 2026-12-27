@@ -4,9 +4,13 @@
 
 namespace yggdrasil {
 
+QByteArray ToLine(const QJsonObject& message) {
+  return QJsonDocument(message).toJson(QJsonDocument::Compact) + '\n';
+}
+
 void WriteMessage(QTcpSocket* socket, const QJsonObject& message) {
   if (socket->state() != QTcpSocket::ConnectedState) return;
-  socket->write(QJsonDocument(message).toJson(QJsonDocument::Compact) + '\n');
+  socket->write(ToLine(message));
 }
 
 QJsonObject ReadMessage(QTcpSocket* socket) {

@@ -47,7 +47,8 @@ CoreConnection::CoreConnection(const QString& id, QObject* parent)
     WriteMessage(&socket_, {{"type", "register"},
                             {"id", id_},
                             {"processId", QCoreApplication::applicationPid()},
-                            {"startedByCore", StartedByCore()}});
+                            {"startedByCore", StartedByCore()},
+                            {"port", plugin_port_}});
   });
   connect(&socket_, &QTcpSocket::readyRead, this,
           &CoreConnection::ReadMessages);
@@ -64,6 +65,10 @@ CoreConnection::CoreConnection(const QString& id, QObject* parent)
 
 bool CoreConnection::restarted() const {
   return QCoreApplication::arguments().contains("--restarted");
+}
+
+void CoreConnection::FindPlugin(const QString& id) {
+  WriteMessage(&socket_, {{"type", "where is"}, {"plugin", id}});
 }
 
 void CoreConnection::OnTimer() {
@@ -86,6 +91,9 @@ void CoreConnection::ReadMessages() {
         // First closes the windows like a click on X, so they can save data.
         QCoreApplication::quit();
       }
+    } else if (type == "port") {
+      const auto port = static_cast<quint16>(message["port"].toInt());
+      if (port != 0) emit pluginFound(message["plugin"].toString(), port);
     } else if (type == "refused") {
       qCritical("The core refused this plugin: %s",
                 qUtf8Printable(message["reason"].toString()));

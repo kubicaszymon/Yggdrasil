@@ -9,6 +9,7 @@
 
 #include "common/core_connection.h"
 #include "common/ui/app_font.h"
+#include "plugins/acquisition/data_server.h"
 #include "plugins/acquisition/saved_sources.h"
 #include "plugins/acquisition/shutdown.h"
 #include "plugins/acquisition/source_finder.h"
@@ -24,7 +25,7 @@ int main(int argc, char* argv[]) {
   // The title bar is dark like the window, also when Windows is light.
   app.styleHints()->setColorScheme(Qt::ColorScheme::Dark);
 
-  const yggdrasil::CoreConnection core("acquisition");
+  yggdrasil::CoreConnection core("acquisition");
 
   // 118 means 1.18
   const int lsl_version = lsl::library_version();
@@ -42,6 +43,9 @@ int main(int argc, char* argv[]) {
     // The devices of a refused copy belong to the first one.
     if (!core.refused()) shutdown.StopAndWait();
   });
+  // It says goodbye to the other plugins after the last device has stopped.
+  const yggdrasil::DataServer data(&sources);
+  core.set_port(data.port());
 
   yggdrasil::SetAppFont();
 

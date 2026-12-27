@@ -3,6 +3,7 @@
 
 #include <QDir>
 #include <QElapsedTimer>
+#include <QJsonObject>
 #include <QObject>
 #include <QProcess>
 #include <QString>
@@ -65,7 +66,11 @@ class Plugin : public QObject {
 
   // Takes over the connection of a plugin that has registered. The core does
   // not have to be the one that started this process.
-  void SetConnection(QTcpSocket* socket, qint64 process_id, bool by_hand);
+  void SetConnection(QTcpSocket* socket, const QJsonObject& registration);
+  // Other plugins can connect to this port, 0 when they cannot.
+  quint16 port() const { return port_; }
+  // Tells this plugin the port of another one.
+  void SendPort(const QString& plugin, quint16 port);
 
   Q_INVOKABLE void start();
   // Asks the plugin to close.
@@ -75,6 +80,8 @@ class Plugin : public QObject {
 
  signals:
   void statusChanged();
+  // This plugin wants to connect to another one.
+  void portRequested(const QString& plugin);
 
  private:
   // Returns what is wrong with plugin.json, empty when nothing.
@@ -109,7 +116,8 @@ class Plugin : public QObject {
   QString error_;
   QTimer timer_;
   QTcpSocket* socket_ = nullptr;
-  qint64 process_id_ = 0;    // of the connected plugin
+  qint64 process_id_ = 0;  // of the connected plugin
+  quint16 port_ = 0;
   bool own_process_ = true;  // the connected plugin runs in process_
   bool by_hand_ = false;     // the user has started it, e.g. from CLion
   bool timed_out_ = false;   // ended, because it did not respond

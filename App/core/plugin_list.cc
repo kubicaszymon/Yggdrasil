@@ -22,6 +22,11 @@ PluginList::PluginList(quint16 core_port, QObject* parent)
     }
     if (!id.isEmpty()) ids.insert(id);
     connect(plugin, &Plugin::statusChanged, this, &PluginList::changed);
+    connect(plugin, &Plugin::portRequested, this,
+            [this, plugin](const QString& wanted) {
+              const Plugin* other = Find(wanted);
+              plugin->SendPort(wanted, other == nullptr ? 0 : other->port());
+            });
     plugins_.append(plugin);
   }
 }

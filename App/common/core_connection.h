@@ -24,7 +24,15 @@ class CoreConnection : public QObject {
   // because another copy already runs.
   bool refused() const { return refused_; }
 
+  // Other plugins can connect to this port. Call it before the event loop.
+  void set_port(quint16 port) { plugin_port_ = port; }
+  // Asks the core for the port of another plugin. Nothing comes back when that
+  // plugin does not run.
+  void FindPlugin(const QString& id);
+
  signals:
+  // The answer to FindPlugin()
+  void pluginFound(const QString& id, quint16 port);
   // The core is closing this plugin. A plugin that uses this signal must end by
   // itself, all others are closed at once.
   void shutDownRequested();
@@ -36,6 +44,7 @@ class CoreConnection : public QObject {
 
   const QString id_;
   const quint16 port_;
+  quint16 plugin_port_ = 0;
   bool refused_ = false;
   QTcpSocket socket_;
   QTimer timer_;

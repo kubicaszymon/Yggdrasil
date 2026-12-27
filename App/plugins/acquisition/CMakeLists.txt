@@ -1,6 +1,10 @@
 qt_add_executable(acquisition
         agent_connection.h
         agent_connection.cc
+        data_connection.h
+        data_connection.cc
+        data_server.h
+        data_server.cc
         electrode_places.h
         electrode_places.cc
         lsl_messages.h
@@ -23,6 +27,8 @@ qt_add_executable(acquisition
         source_finder.cc
         source_list.h
         source_list.cc
+        stream_memory.h
+        stream_memory.cc
         stream_receiver.h
         stream_receiver.cc
         window_layout.h
