@@ -8,6 +8,7 @@ foreach(plugin acquisition example recorder viewer)
     )
 endforeach()
 
-# the other plugins have no programs yet
+# the recorder has no program yet
 add_subdirectory(acquisition)
 add_subdirectory(example)
+add_subdirectory(viewer)

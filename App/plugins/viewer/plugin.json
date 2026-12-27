@@ -3,5 +3,5 @@
     "name": "Display",
     "version": "0.1.0",
     "executable": "viewer",
-    "restart": "manual"
+    "restart": "auto"
 }
