@@ -7,7 +7,6 @@
 
 void EegParser::init(const std::uint32_t amp_start_time_us, const double pi_start_time_s)
 {
-    reset();
     pi_start_time_s_ = pi_start_time_s;
     last_amp_us_ = amp_start_time_us;
     elapsed_us_ = 0;
@@ -15,19 +14,12 @@ void EegParser::init(const std::uint32_t amp_start_time_us, const double pi_star
 
 void EegParser::push(const std::vector<std::uint8_t> &chunk, std::vector<Perun32::Sample> &out)
 {
-    buffer_.insert(buffer_.end(), chunk.begin(), chunk.end());
-    std::size_t pos{0};
-    // Check whether we already have full frame or we need to collect more chunks to have one
-    while (buffer_.size() - pos >= IsoCommunication::FRAME_SIZE)
+    // IsoStream gives whole frames only, so nothing is kept between chunks.
+    // A lost packet or a dropped chunk cannot shift the frame borders of the next data.
+    for (std::size_t pos = 0; pos + IsoCommunication::FRAME_SIZE <= chunk.size(); pos += IsoCommunication::FRAME_SIZE)
     {
-        // Put to parse pointer that points to the start of each frame
-        out.push_back(parseFrame(buffer_.data() + pos));
-        // pos will always point at the start of entire frame
-        pos += IsoCommunication::FRAME_SIZE;
+        out.push_back(parseFrame(chunk.data() + pos));
     }
-    // Erase from buffer parsed fragment
-    // If we didn't parse anything then pos = 0 so we won't erase anything but wait for more data
-    buffer_.erase(buffer_.begin(), buffer_.begin() + static_cast<std::ptrdiff_t>(pos));
 }
 
 Perun32::Sample EegParser::parseFrame(const std::uint8_t *data)
@@ -77,9 +69,4 @@ Perun32::Sample EegParser::parseFrame(const std::uint8_t *data)
 std::uint32_t EegParser::get24Bits(const std::uint8_t *data)
 {
     return (static_cast<std::uint32_t>(data[0]) << 16) | (static_cast<std::uint32_t>(data[1]) << 8) | data[2];
-}
-
-void EegParser::reset()
-{
-    buffer_.clear();
 }

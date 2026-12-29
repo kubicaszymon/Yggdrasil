@@ -93,13 +93,15 @@ namespace IsoCommunication
         std::atomic<std::uint64_t> bytes_received_{0};
         std::atomic<std::uint64_t> dropped_chunks_{0};
         std::atomic<std::uint64_t> iso_packet_errors_{0};
+        std::atomic<std::uint64_t> partial_packets_{0}; // packets not made of whole frames, dropped
 
         Details() = default;
 
         Details(const Details &other)
             : bytes_received_(other.bytes_received_.load()),
               dropped_chunks_(other.dropped_chunks_.load()),
-              iso_packet_errors_(other.iso_packet_errors_.load()) {}
+              iso_packet_errors_(other.iso_packet_errors_.load()),
+              partial_packets_(other.partial_packets_.load()) {}
 
         Details &operator=(const Details &other)
         {
@@ -108,6 +110,7 @@ namespace IsoCommunication
                 bytes_received_ = other.bytes_received_.load();
                 dropped_chunks_ = other.dropped_chunks_.load();
                 iso_packet_errors_ = other.iso_packet_errors_.load();
+                partial_packets_ = other.partial_packets_.load();
             }
             return *this;
         }

@@ -84,6 +84,7 @@ void IsoStream::reset()
     details_.bytes_received_ = 0;
     details_.dropped_chunks_ = 0;
     details_.iso_packet_errors_ = 0;
+    details_.partial_packets_ = 0;
     streaming_ = true;
     queue_.clear();
 }
@@ -117,7 +118,7 @@ void IsoStream::handleIsoTransfer(libusb_transfer *transfer)
     {
         std::vector<std::uint8_t> chunk;
         chunk.reserve(transfer->actual_length);
-        int with_data = 0, empty = 0, bad = 0;
+        int with_data = 0, empty = 0, bad = 0, partial = 0;
         int first_bad_status = -1;
         for (int i = 0; i < transfer->num_iso_packets; i++)
         {
@@ -134,6 +135,22 @@ void IsoStream::handleIsoTransfer(libusb_transfer *transfer)
                 ++empty;
                 continue;
             }
+            // Every packet must hold whole frames only. If not, we cannot know where a frame starts,
+            // so the whole packet is dropped and counted. The next packet starts clean again.
+            if (0 != packet.actual_length % IsoCommunication::FRAME_SIZE)
+            {
+                const auto total = ++details_.partial_packets_;
+                ++partial;
+                // Log the first 50, then every 1000th, so a broken stream does not flood the log
+                if (total <= 50 || total % 1000 == 0)
+                {
+                    std::cerr << "[iso] partial packet #" << total << " cb#" << n << " index=" << i
+                              << " length=" << packet.actual_length
+                              << " (" << packet.actual_length / IsoCommunication::FRAME_SIZE << " frames + "
+                              << packet.actual_length % IsoCommunication::FRAME_SIZE << " bytes)\n";
+                }
+                continue;
+            }
             ++with_data;
             const std::uint8_t *data = libusb_get_iso_packet_buffer_simple(transfer, i);
             chunk.insert(chunk.end(), data, data + packet.actual_length);
@@ -142,6 +159,7 @@ void IsoStream::handleIsoTransfer(libusb_transfer *transfer)
         if (verbose)
         {
             std::cerr << "[iso]   packets: with_data=" << with_data << " empty=" << empty << " bad=" << bad
+                      << " partial=" << partial << " partial_total=" << details_.partial_packets_.load()
                       << (bad ? " first_bad_status=" + std::to_string(first_bad_status) : std::string{})
                       << " chunk_bytes=" << chunk.size() << "\n";
         }

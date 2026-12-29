@@ -19,16 +19,13 @@ public:
     // Call before every acquisition. amp0_us - amp counter and pi0_s - pi clock, both read at the same moment
     void init(std::uint32_t amp_start_time_us, double pi_start_time_s);
 
-    // In - raw sample, Out - Sample struct
+    // In - whole frames only (size is a multiple of FRAME_SIZE), Out - Sample struct
     void push(const std::vector<std::uint8_t> &chunk, std::vector<Perun32::Sample> &out);
 
 private:
     Perun32::Sample parseFrame(const std::uint8_t *data);
     static std::uint32_t get24Bits(const std::uint8_t *data);
 
-    void reset();
-
-    std::vector<std::uint8_t> buffer_{};
     double pi_start_time_s_{0.0};
     std::uint32_t last_amp_us_{0}; // last 24 bit amp counter reading
     std::uint64_t elapsed_us_{0}; // amp time since amp0, never wraps

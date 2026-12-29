@@ -591,6 +591,7 @@ Things that need an answer before the affected part can be built.
 | Q-3 | What happens across a battery change? | recovery design | **deferred** — see Risk-3, decide in a later session |
 | Q-4 | Names for the three components | file layout, build targets | **answered** — `libperun32`, `perun32-lsl`, `perun32-agent` |
 | Q-5 | Is the agent Perun32-specific or a per-Pi supervisor? | agent naming and design | **answered** — Perun32 only |
+| Q-6 | Does every non-empty iso packet hold whole 112-byte frames only? The parser now assumes it and drops any packet that breaks it (counted in `partial_packets_`). Needs a hardware log of `actual_length % 112` per packet at 500 Hz and 16 kHz, plus the `partial_packets_` count after a long run. | trust in the dropped-packet rule | **open** — check on hardware later |
 
 ### 7.1 Risks
 
